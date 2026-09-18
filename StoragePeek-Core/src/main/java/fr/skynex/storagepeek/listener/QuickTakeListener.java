@@ -152,7 +152,6 @@ public class QuickTakeListener implements Listener {
         }
 
         ItemStack chestItem = inv.getItem(slot);
-        PeekSession session = plugin.getActiveSessions().get(player.getUniqueId());
 
         // CASE 1: Targeted slot is empty. Move entire stack into it.
         if (chestItem == null || chestItem.getType() == Material.AIR) {
