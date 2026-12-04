@@ -5,7 +5,7 @@ api-version: '1.21'
 folia-supported: true
 author: Skynex
 description: A premium visual container peeking plugin using ItemDisplays.
-softdepend: [Oraxen, Nexo, ItemsAdder, WorldGuard, Lands, GriefPrevention, BentoBox, SuperiorSkyblock2, Towny, LWC, Residence, CraftEngine, CombatLogX, CombatTagPlus, PvPManager, DeluxeCombat, GriefDefender, PlotSquared, LootGlow, VaultX, Vault, SethomeX, PlaceholderAPI]
+softdepend: [Oraxen, Nexo, ItemsAdder, WorldGuard, Lands, GriefPrevention, BentoBox, SuperiorSkyblock2, Towny, LWC, Residence, CraftEngine, CombatLogX, CombatTagPlus, PvPManager, DeluxeCombat, GriefDefender, PlotSquared, LootGlow, VaultX, Vault, SethomeX, PlaceholderAPI, ShopGUIPlus, EconomyShopGUI, EconomyShopGUI-Premium, QuickShop-Hikari, Bolt, LockettePro, BlockLocker, Factions, Kingdoms, MMOItems, MythicMobs, ExecutableItems]
 commands:
   storagepeek:
     description: Main command for StoragePeek.
@@ -32,6 +32,12 @@ permissions:
       storagepeek.vault: true
       storagepeek.bypass.combat: true
       storagepeek.bypass.protection: true
+      storagepeek.pin: true
+      storagepeek.compare: true
+      storagepeek.coop: true
+      storagepeek.alert: true
+      storagepeek.network: true
+      storagepeek.inspect: true
   storagepeek.history:
     description: Allows viewing 3D container audit logs (/storagepeek history).
     default: op

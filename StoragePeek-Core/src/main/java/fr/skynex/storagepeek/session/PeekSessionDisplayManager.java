@@ -414,6 +414,7 @@ public class PeekSessionDisplayManager {
         }
 
         if (newTarget != -1) {
+            updateActionButtons(null, player);
             boolean hasItem = false;
             ItemStack hoveredItem = (inventory != null && newTarget < inventory.getSize()) ? inventory.getItem(newTarget) : null;
             if (hoveredItem != null && hoveredItem.getType() != Material.AIR) {
@@ -731,6 +732,11 @@ public class PeekSessionDisplayManager {
             }
         }
         durabilityBarRenderer.updateAllBillboards(billboardMode);
+        if (btnSort != null && btnSort.isValid()) btnSort.setBillboard(billboardMode);
+        if (btnStack != null && btnStack.isValid()) btnStack.setBillboard(billboardMode);
+        if (btnPin != null && btnPin.isValid()) btnPin.setBillboard(billboardMode);
+        if (nestedBg != null && nestedBg.isValid()) nestedBg.setBillboard(billboardMode);
+        for (ItemDisplay d : nestedItems) if (d != null && d.isValid()) d.setBillboard(billboardMode);
         sessionHeaderRenderer.setChildDisplayRotations(0f, 0f); // headers update if needed
     }
 
@@ -743,6 +749,11 @@ public class PeekSessionDisplayManager {
             if (entry.display() != null && entry.display().isValid()) entry.display().setRotation(yaw, pitch);
         for (TextDisplay d : fakeAmounts.values())
             if (d != null && d.isValid()) d.setRotation(yaw, pitch);
+        if (btnSort != null && btnSort.isValid()) btnSort.setRotation(yaw, pitch);
+        if (btnStack != null && btnStack.isValid()) btnStack.setRotation(yaw, pitch);
+        if (btnPin != null && btnPin.isValid()) btnPin.setRotation(yaw, pitch);
+        if (nestedBg != null && nestedBg.isValid()) nestedBg.setRotation(yaw, pitch);
+        for (ItemDisplay d : nestedItems) if (d != null && d.isValid()) d.setRotation(yaw, pitch);
         durabilityBarRenderer.setChildDisplayRotations(yaw, pitch);
     }
 

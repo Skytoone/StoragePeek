@@ -74,3 +74,39 @@ dependencies:
     PlaceholderAPI:
       load: BEFORE
       required: false
+    ShopGUIPlus:
+      load: BEFORE
+      required: false
+    EconomyShopGUI:
+      load: BEFORE
+      required: false
+    EconomyShopGUI-Premium:
+      load: BEFORE
+      required: false
+    QuickShop-Hikari:
+      load: BEFORE
+      required: false
+    Bolt:
+      load: BEFORE
+      required: false
+    LockettePro:
+      load: BEFORE
+      required: false
+    BlockLocker:
+      load: BEFORE
+      required: false
+    Factions:
+      load: BEFORE
+      required: false
+    Kingdoms:
+      load: BEFORE
+      required: false
+    MMOItems:
+      load: BEFORE
+      required: false
+    MythicMobs:
+      load: BEFORE
+      required: false
+    ExecutableItems:
+      load: BEFORE
+      required: false

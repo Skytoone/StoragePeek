@@ -48,6 +48,22 @@ public class ShopEconomyHook {
                 }
             } catch (Throwable ignored) {}
         }
+        if (quickShop) {
+            try {
+                Class<?> apiClass = Class.forName("com.ghostchu.quickshop.api.QuickShopAPI");
+                Object api = apiClass.getMethod("getInstance").invoke(null);
+                Object shopManager = api.getClass().getMethod("getShopManager").invoke(api);
+                @SuppressWarnings("unchecked")
+                java.util.Collection<?> shops = (java.util.Collection<?>) shopManager.getClass().getMethod("getAllShops").invoke(shopManager);
+                for (Object shop : shops) {
+                    ItemStack shopItem = (ItemStack) shop.getClass().getMethod("getItem").invoke(shop);
+                    if (shopItem != null && shopItem.getType() == item.getType()) {
+                        double price = ((Number) shop.getClass().getMethod("getPrice").invoke(shop)).doubleValue();
+                        if (price > 0) return price;
+                    }
+                }
+            } catch (Throwable ignored) {}
+        }
         return 0.0;
     }
 }
