@@ -31,6 +31,11 @@ public class ProtectionManager {
         registerHook("Residence", "fr.skynex.storagepeek.hook.ResidenceHook");
         registerHook("GriefDefender", "fr.skynex.storagepeek.hook.GriefDefenderHook");
         registerHook("PlotSquared", "fr.skynex.storagepeek.hook.PlotSquaredHook");
+        registerHook("Bolt", "fr.skynex.storagepeek.hook.BoltHook");
+        registerHook("LockettePro", "fr.skynex.storagepeek.hook.LocketteProHook");
+        registerHook("BlockLocker", "fr.skynex.storagepeek.hook.BlockLockerHook");
+        registerHook("Factions", "fr.skynex.storagepeek.hook.FactionsHook");
+        registerHook("Kingdoms", "fr.skynex.storagepeek.hook.KingdomsHook");
     }
 
     private void registerHook(String pluginName, String className) {

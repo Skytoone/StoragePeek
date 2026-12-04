@@ -102,6 +102,12 @@ public class QuickTakeListener implements Listener {
 
         int slot = session.getTargetSlot();
         if (slot == -1) {
+            String actionBtn = session.getTargetActionButton();
+            if (actionBtn != null) {
+                event.setCancelled(true);
+                handleHudActionButton(player, session, actionBtn, isRightClickActual);
+                return;
+            }
             if (isRightClickActual) {
                 ItemStack mainHandItem = player.getInventory().getItemInMainHand();
                 if (mainHandItem != null && mainHandItem.getType().isBlock() && mainHandItem.getType() != Material.AIR) {
@@ -139,16 +145,20 @@ public class QuickTakeListener implements Listener {
             return;
 
         PeekSession session = plugin.getActiveSessions().get(player.getUniqueId());
-        if (session != null && session.getHandSlot() != null) {
-            return; // Cannot deposit into a hand-held session
+        if (session != null && session.getHandSlot() == org.bukkit.inventory.EquipmentSlot.HAND) {
+            return; // Main hand holds the container itself, cannot deposit main hand into itself
         }
 
-        // Prevent placing Shulker Boxes inside Shulker Boxes
-        if (org.bukkit.Tag.SHULKER_BOXES.isTagged(hand.getType())) {
-            if (inv.getType() == org.bukkit.event.inventory.InventoryType.SHULKER_BOX
-                    || (session != null && session.getBlock() != null && org.bukkit.Tag.SHULKER_BOXES.isTagged(session.getBlock().getType()))) {
-                return;
-            }
+        // Prevent placing Shulker Boxes inside Shulker Boxes, or Bundles inside Bundles
+        boolean targetIsShulker = inv.getType() == org.bukkit.event.inventory.InventoryType.SHULKER_BOX
+                || (session != null && session.getBlock() != null && org.bukkit.Tag.SHULKER_BOXES.isTagged(session.getBlock().getType()))
+                || (session != null && session.getHandSlot() != null && org.bukkit.Tag.SHULKER_BOXES.isTagged(player.getInventory().getItem(session.getHandSlot()).getType()));
+        if (org.bukkit.Tag.SHULKER_BOXES.isTagged(hand.getType()) && targetIsShulker) {
+            return;
+        }
+        if (hand.getType() == Material.BUNDLE && session != null && session.getHandSlot() != null
+                && player.getInventory().getItem(session.getHandSlot()).getType() == Material.BUNDLE) {
+            return;
         }
 
         ItemStack chestItem = inv.getItem(slot);
@@ -313,7 +323,7 @@ public class QuickTakeListener implements Listener {
             type == org.bukkit.event.inventory.InventoryType.SHULKER_BOX ||
             type == org.bukkit.event.inventory.InventoryType.ENDER_CHEST) {
 
-            sortInventory(inv);
+            sortInventory(inv, session.getSortMode());
             session.triggerSortAnimation();
             plugin.playConfigSound(player, "sort", Sound.ITEM_ARMOR_EQUIP_GENERIC, 0.5f, 1.0f);
             player.sendMessage(plugin.getMessageManager().getMessage("sorted-success"));
@@ -322,7 +332,44 @@ public class QuickTakeListener implements Listener {
         session.update(true); // Sync view immediately
     }
 
-    private void sortInventory(Inventory inv) {
+    private void handleHudActionButton(Player player, PeekSession session, String actionBtn, boolean isRightClick) {
+        switch (actionBtn) {
+            case "SORT" -> {
+                if (isRightClick) {
+                    session.cycleSortMode();
+                    plugin.playConfigSound(player, "hover", Sound.BLOCK_LEVER_CLICK, 0.3f, 1.3f);
+                    session.update(true);
+                } else {
+                    Inventory inv = session.getInventory();
+                    if (inv != null) {
+                        sortInventory(inv, session.getSortMode());
+                        session.triggerSortAnimation();
+                        plugin.playConfigSound(player, "sort", Sound.ITEM_ARMOR_EQUIP_GENERIC, 0.5f, 1.0f);
+                        player.sendMessage(plugin.getMessageManager().getMessage("sorted-success"));
+                        session.saveHandInventory();
+                        session.update(true);
+                    }
+                }
+            }
+            case "STACK" -> handleSmartDeposit(player, session);
+            case "PIN" -> {
+                boolean next = !session.isPinned();
+                session.setPinned(next);
+                plugin.playConfigSound(player, "hover", Sound.BLOCK_LEVER_CLICK, 0.4f, next ? 1.5f : 0.8f);
+                player.sendMessage(next ? "§b[StoragePeek] §fHUD épinglé." : "§e[StoragePeek] §fHUD désépinglé.");
+                session.update(true);
+            }
+        }
+    }
+
+    private int getCategoryOrder(Material mat) {
+        if (mat.isEdible()) return 1;
+        if (mat.getMaxDurability() > 0) return 2;
+        if (mat.isBlock()) return 3;
+        return 4;
+    }
+
+    private void sortInventory(Inventory inv, PeekSession.SortMode sortMode) {
         ItemStack[] contents = inv.getContents();
         java.util.List<ItemStack> items = new java.util.ArrayList<>();
         for (ItemStack item : contents) {
@@ -353,11 +400,20 @@ public class QuickTakeListener implements Listener {
             }
         }
 
-        // Sort alphabetically by material name, then by amount descending
-        merged.sort((a, b) -> {
-            int comp = a.getType().name().compareTo(b.getType().name());
-            if (comp != 0) return comp;
-            return Integer.compare(b.getAmount(), a.getAmount());
+        // Sort according to mode
+        merged.sort((a, b) -> switch (sortMode) {
+            case QUANTITY -> {
+                int qc = Integer.compare(b.getAmount(), a.getAmount());
+                yield qc != 0 ? qc : a.getType().name().compareTo(b.getType().name());
+            }
+            case CATEGORY -> {
+                int cc = Integer.compare(getCategoryOrder(a.getType()), getCategoryOrder(b.getType()));
+                yield cc != 0 ? cc : a.getType().name().compareTo(b.getType().name());
+            }
+            case NAME -> {
+                int comp = a.getType().name().compareTo(b.getType().name());
+                yield comp != 0 ? comp : Integer.compare(b.getAmount(), a.getAmount());
+            }
         });
 
         // Clear and fill
@@ -368,9 +424,6 @@ public class QuickTakeListener implements Listener {
     }
 
     private void handleSmartDeposit(Player player, PeekSession session) {
-        if (session != null && session.getHandSlot() != null) {
-            return; // Cannot deposit into a hand-held session
-        }
         if (session != null && session.getBlock() != null && !plugin.getProtectionManager().canAccess(player, session.getBlock().getLocation())) {
             return;
         }
@@ -380,6 +433,9 @@ public class QuickTakeListener implements Listener {
 
         Inventory containerInv = session.getInventory();
         if (containerInv == null) return;
+
+        int skipHandSlot = (session.getHandSlot() == org.bukkit.inventory.EquipmentSlot.HAND)
+                ? player.getInventory().getHeldItemSlot() : -1;
 
         Inventory playerInv = player.getInventory();
         boolean depositedAny = false;
@@ -398,8 +454,11 @@ public class QuickTakeListener implements Listener {
 
         // Loop through player's main inventory (slots 0 to 35)
         for (int i = 0; i < 36; i++) {
+            if (i == skipHandSlot) continue;
             ItemStack pItem = playerInv.getItem(i);
             if (pItem == null || pItem.getType() == Material.AIR) continue;
+            if (org.bukkit.Tag.SHULKER_BOXES.isTagged(pItem.getType()) && session.getHandSlot() != null) continue;
+            if (pItem.getType() == Material.BUNDLE && session.getHandSlot() != null) continue;
 
             if (existingTypes.contains(pItem.getType())) {
                 int originalAmount = pItem.getAmount();

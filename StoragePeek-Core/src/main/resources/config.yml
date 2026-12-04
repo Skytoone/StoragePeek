@@ -246,6 +246,11 @@ protection-hooks:
   residence: true
   griefdefender: true
   plotsquared: true
+  bolt: true
+  lockettepro: true
+  blocklocker: true
+  factions: true
+  kingdoms: true
 
 # --- World Blacklist ---
 # List of world names where container peeking is completely disabled (case-insensitive)

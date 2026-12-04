@@ -60,6 +60,14 @@ public class PeekSessionDisplayManager {
     private TextDisplay hoverLabel;
     private BlockDisplay hoverHighlight;
 
+    private BlockDisplay nestedBg;
+    private final List<ItemDisplay> nestedItems = new ArrayList<>();
+    private int nestedSlot = -1;
+
+    private TextDisplay btnSort;
+    private TextDisplay btnStack;
+    private TextDisplay btnPin;
+
     private boolean isSpawning = false;
     private boolean cleanedUp = false;
 
@@ -153,6 +161,9 @@ public class PeekSessionDisplayManager {
                             if (customGlowColor == null && plugin.getLootGlowHook() != null && plugin.getLootGlowHook().isActive()) {
                                 customGlowColor = plugin.getLootGlowHook().getRarityColor(item);
                             }
+                            if (customGlowColor == null && plugin.getRpgItemHook() != null && plugin.getRpgItemHook().isActive()) {
+                                customGlowColor = plugin.getRpgItemHook().getRpgGlowColor(item);
+                            }
                             if (searchQuery != null && !searchQuery.isEmpty()) {
                                 String queryLower = searchQuery.toLowerCase().trim();
                                 boolean matchesSearch = item.getType().name().toLowerCase().contains(queryLower) ||
@@ -245,21 +256,31 @@ public class PeekSessionDisplayManager {
             anchor.addPassenger(hoverLabel);
             showEntityToPlayer(hoverLabel, player);
 
+            spawnActionButtons(centerCache, rows, spacing, player);
+
             sessionHeaderRenderer.spawnHeaderBanners(anchor, centerCache, inventory, bgHeight, block, entity, player, size, currentPage, ent -> showEntityToPlayer(ent, player));
         } finally {
             isSpawning = false;
         }
 
         if (!entitiesToShow.isEmpty()) {
+            List<Entity> batch = new ArrayList<>(entitiesToShow);
+            entitiesToShow.clear();
             FoliaScheduler.runTask(plugin, player, () -> {
                 if (player.isOnline()) {
-                    for (Entity ent : entitiesToShow) {
+                    for (Entity ent : batch) {
                         if (ent.isValid()) {
                             player.showEntity(plugin, ent);
+                            if (session.isCoopShared()) {
+                                for (Player other : ent.getWorld().getPlayers()) {
+                                    if (!other.equals(player) && other.getLocation().distanceSquared(ent.getLocation()) <= 100.0) {
+                                        other.showEntity(plugin, ent);
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-                entitiesToShow.clear();
             });
         }
 
@@ -403,6 +424,7 @@ public class PeekSessionDisplayManager {
                 fr.skynex.storagepeek.api.events.StoragePeekSlotHoverEvent hoverEvent =
                     new fr.skynex.storagepeek.api.events.StoragePeekSlotHoverEvent(player, block, entity, hoveredItem, hoveredSlot, newTarget);
                 Bukkit.getPluginManager().callEvent(hoverEvent);
+                updateNestedPreview(newTarget, hoveredItem, player);
             }
 
             ItemEntry entry = itemEntriesBySlot.get(newTarget);
@@ -439,8 +461,19 @@ public class PeekSessionDisplayManager {
                     String plain = LegacyComponentSerializer.legacySection().serialize(displayName);
                     String formatted = plugin.getLootGlowHook().formatRarityHoverLabel(hoveredItem, plain);
                     displayName = LegacyComponentSerializer.legacySection().deserialize(formatted);
+                } else if (plugin.getRpgItemHook() != null && plugin.getRpgItemHook().isActive()) {
+                    String plain = LegacyComponentSerializer.legacySection().serialize(displayName);
+                    String formatted = plugin.getRpgItemHook().formatRpgHoverLabel(hoveredItem, plain);
+                    displayName = LegacyComponentSerializer.legacySection().deserialize(formatted);
                 }
-                hoverLabel.text(displayName);
+                if (plugin.getShopEconomyHook() != null && plugin.getShopEconomyHook().isActive()) {
+                    double price = plugin.getShopEconomyHook().getUnitPrice(hoveredItem);
+                    if (price > 0) {
+                        displayName = displayName.append(LegacyComponentSerializer.legacySection().deserialize(String.format(" §a($%.2f)", price * hoveredItem.getAmount())));
+                    }
+                }
+                displayName = appendEquipmentComparison(displayName, hoveredItem, player);
+            hoverLabel.text(displayName);
 
                 Transformation t = hoverLabel.getTransformation();
                 t.getTranslation().set((float) xOff, (float) (yOff + 0.12f), 0.10f);
@@ -471,6 +504,8 @@ public class PeekSessionDisplayManager {
                 hoverHighlight.setTransformation(t);
             }
         } else {
+            clearNestedPreview();
+            updateActionButtons(session.getTargetActionButton(), player);
             if (hoverLabel != null && hoverLabel.isValid()) {
                 Transformation t = hoverLabel.getTransformation();
                 t.getScale().set(0f, 0f, 0f);
@@ -487,6 +522,98 @@ public class PeekSessionDisplayManager {
             }
         }
         hoveredSlot = newTarget;
+    }
+
+    public void spawnActionButtons(Location centerCache, int rows, double spacing, Player player) {
+        if (anchor == null || !anchor.isValid()) return;
+        float btnY = (float) (-((rows * spacing) / 2.0) - 0.14);
+        btnSort = spawnActionBtn(centerCache, -0.38f, btnY, "§e[⇅ Sort: " + session.getSortMode().getLabel() + "]", player);
+        btnStack = spawnActionBtn(centerCache, 0.0f, btnY, "§a[⇩ Stack]", player);
+        btnPin = spawnActionBtn(centerCache, 0.38f, btnY, session.isPinned() ? "§c[📌 Unpin]" : "§b[📌 Pin]", player);
+    }
+
+    private TextDisplay spawnActionBtn(Location loc, float xOff, float yOff, String text, Player player) {
+        TextDisplay btn = loc.getWorld().spawn(loc, TextDisplay.class, ent -> {
+            plugin.tagDisplayEntity(ent);
+            ent.text(LegacyComponentSerializer.legacySection().deserialize(text));
+            ent.setBillboard(anchor.getBillboard());
+            ent.setVisibleByDefault(false);
+            ent.setBrightness(new Display.Brightness(15, 15));
+            ent.setBackgroundColor(Color.fromARGB(170, 20, 20, 30));
+            Transformation t = ent.getTransformation();
+            t.getScale().set(0.16f, 0.16f, 0.16f);
+            t.getTranslation().set(xOff, yOff, 0.06f);
+            ent.setTransformation(t);
+        });
+        anchor.addPassenger(btn);
+        showEntityToPlayer(btn, player);
+        return btn;
+    }
+
+    public void updateActionButtons(String hoveredBtn, Player player) {
+        updateBtnScale(btnSort, "SORT".equals(hoveredBtn), "§e[⇅ Sort: " + session.getSortMode().getLabel() + "]");
+        updateBtnScale(btnStack, "STACK".equals(hoveredBtn), "§a[⇩ Stack]");
+        updateBtnScale(btnPin, "PIN".equals(hoveredBtn), session.isPinned() ? "§c[📌 Unpin]" : "§b[📌 Pin]");
+    }
+
+    private void updateBtnScale(TextDisplay btn, boolean hovered, String text) {
+        if (btn == null || !btn.isValid()) return;
+        btn.text(LegacyComponentSerializer.legacySection().deserialize(text));
+        Transformation t = btn.getTransformation();
+        float s = hovered ? 0.21f : 0.16f;
+        t.getScale().set(s, s, s);
+        btn.setInterpolationDelay(0);
+        btn.setInterpolationDuration(3);
+        btn.setTransformation(t);
+    }
+
+    private Component appendEquipmentComparison(Component base, ItemStack hoveredItem, Player player) {
+        if (hoveredItem == null || hoveredItem.getType() == Material.AIR || player == null) return base;
+        ItemStack equipped = getMatchingEquippedItem(hoveredItem.getType(), player);
+        if (equipped == null || equipped.getType() == Material.AIR) return base;
+
+        double hoveredScore = getEquipmentScore(hoveredItem);
+        double equippedScore = getEquipmentScore(equipped);
+        if (hoveredScore <= 0 && equippedScore <= 0) return base;
+
+        double diff = hoveredScore - equippedScore;
+        String diffStr = diff > 0 ? "§a+" + String.format("%.1f", diff)
+                : (diff < 0 ? "§c" + String.format("%.1f", diff) : "§7=");
+
+        int enchHovered = hoveredItem.getEnchantments().values().stream().mapToInt(Integer::intValue).sum();
+        int enchEquipped = equipped.getEnchantments().values().stream().mapToInt(Integer::intValue).sum();
+        int enchDiff = enchHovered - enchEquipped;
+        String enchStr = enchDiff > 0 ? " §a+" + enchDiff + " Ench"
+                : (enchDiff < 0 ? " §c" + enchDiff + " Ench" : "");
+
+        return base.append(LegacyComponentSerializer.legacySection().deserialize("\n§7vs Équipé: " + diffStr + enchStr));
+    }
+
+    private ItemStack getMatchingEquippedItem(Material mat, Player player) {
+        String name = mat.name();
+        if (name.endsWith("_HELMET") || mat == Material.TURTLE_HELMET) return player.getInventory().getHelmet();
+        if (name.endsWith("_CHESTPLATE") || mat == Material.ELYTRA) return player.getInventory().getChestplate();
+        if (name.endsWith("_LEGGINGS")) return player.getInventory().getLeggings();
+        if (name.endsWith("_BOOTS")) return player.getInventory().getBoots();
+        if (name.endsWith("_SWORD") || name.endsWith("_AXE") || name.endsWith("_PICKAXE")
+                || name.endsWith("_SHOVEL") || name.endsWith("_HOE") || mat == Material.TRIDENT || mat == Material.BOW || mat == Material.CROSSBOW) {
+            return player.getInventory().getItemInMainHand();
+        }
+        return null;
+    }
+
+    private double getEquipmentScore(ItemStack item) {
+        if (item == null || item.getType() == Material.AIR) return 0;
+        String n = item.getType().name();
+        double base = 0;
+        if (n.startsWith("WOODEN_") || n.startsWith("LEATHER_")) base = 1;
+        else if (n.startsWith("GOLDEN_")) base = 2;
+        else if (n.startsWith("STONE_") || n.startsWith("CHAINMAIL_")) base = 3;
+        else if (n.startsWith("IRON_")) base = 4;
+        else if (n.startsWith("DIAMOND_")) base = 6;
+        else if (n.startsWith("NETHERITE_")) base = 8;
+        else if (item.getType() == Material.TRIDENT) base = 7;
+        return base + item.getEnchantments().values().stream().mapToInt(Integer::intValue).sum() * 0.5;
     }
 
     public void resetHoverEffects(Player player, Block block, Entity entity, Inventory inventory, boolean hoverNameplateEnabled, float hoverNameplateScale) {
@@ -753,6 +880,10 @@ public class PeekSessionDisplayManager {
         if (interactionEntity != null) { interactionEntity.remove(); interactionEntity = null; }
         if (hoverLabel != null) { hoverLabel.remove(); hoverLabel = null; }
         if (hoverHighlight != null) { hoverHighlight.remove(); hoverHighlight = null; }
+        if (btnSort != null) { btnSort.remove(); btnSort = null; }
+        if (btnStack != null) { btnStack.remove(); btnStack = null; }
+        if (btnPin != null) { btnPin.remove(); btnPin = null; }
+        clearNestedPreview();
         sessionHeaderRenderer.removeAll();
 
         for (ItemEntry entry : itemEntries) {
@@ -777,10 +908,97 @@ public class PeekSessionDisplayManager {
                 FoliaScheduler.runTask(plugin, player, () -> {
                     if (entity.isValid() && player.isOnline()) {
                         player.showEntity(plugin, entity);
+                        if (session.isCoopShared()) {
+                            for (Player other : entity.getWorld().getPlayers()) {
+                                if (!other.equals(player) && other.getLocation().distanceSquared(entity.getLocation()) <= 100.0) {
+                                    other.showEntity(plugin, entity);
+                                }
+                            }
+                        }
                     }
                 });
             }
         }
+    }
+
+    private void updateNestedPreview(int slot, ItemStack hoveredItem, Player player) {
+        if (slot == nestedSlot) return;
+        clearNestedPreview();
+        if (hoveredItem == null || hoveredItem.getType() == Material.AIR || anchor == null || !anchor.isValid()) {
+            return;
+        }
+        ItemStack[] contents = null;
+        if (org.bukkit.Tag.SHULKER_BOXES.isTagged(hoveredItem.getType())
+                && hoveredItem.getItemMeta() instanceof org.bukkit.inventory.meta.BlockStateMeta bsm
+                && bsm.hasBlockState()
+                && bsm.getBlockState() instanceof org.bukkit.block.ShulkerBox shulker) {
+            contents = shulker.getInventory().getContents();
+        } else if (hoveredItem.getType() == Material.BUNDLE
+                && hoveredItem.getItemMeta() instanceof org.bukkit.inventory.meta.BundleMeta bundleMeta) {
+            java.util.List<ItemStack> bItems = bundleMeta.getItems();
+            contents = new ItemStack[27];
+            for (int i = 0; i < Math.min(27, bItems.size()); i++) {
+                contents[i] = bItems.get(i);
+            }
+        }
+        if (contents == null) return;
+
+        nestedSlot = slot;
+        int cols = 9;
+        int rows = 3;
+        float miniSpacing = 0.095f;
+        float bgW = cols * miniSpacing + 0.08f;
+        float bgH = rows * miniSpacing + 0.08f;
+        float offsetX = (float) (session.getColumns() * plugin.getSlotSpacing()) / 2.0f + bgW / 2.0f + 0.18f;
+
+        Location spawnLoc = anchor.getLocation();
+        BlockData bgData = blockDataCache.computeIfAbsent(Material.BLACK_STAINED_GLASS, Bukkit::createBlockData);
+        nestedBg = spawnLoc.getWorld().spawn(spawnLoc, BlockDisplay.class, ent -> {
+            plugin.tagDisplayEntity(ent);
+            ent.setBlock(bgData);
+            ent.setBillboard(anchor.getBillboard());
+            ent.setVisibleByDefault(false);
+            ent.setBrightness(new Display.Brightness(15, 15));
+            Transformation t = ent.getTransformation();
+            t.getScale().set(bgW, bgH, 0.01f);
+            t.getTranslation().set(offsetX - bgW / 2f, -bgH / 2f, -0.04f);
+            ent.setTransformation(t);
+        });
+        anchor.addPassenger(nestedBg);
+        showEntityToPlayer(nestedBg, player);
+
+        for (int i = 0; i < Math.min(27, contents.length); i++) {
+            ItemStack sub = contents[i];
+            if (sub == null || sub.getType() == Material.AIR) continue;
+            float lx = offsetX + (i % cols - (cols - 1) / 2.0f) * miniSpacing;
+            float ly = ((rows - 1) / 2.0f - i / cols) * miniSpacing;
+            ItemDisplay subDisplay = spawnLoc.getWorld().spawn(spawnLoc, ItemDisplay.class, ent -> {
+                plugin.tagDisplayEntity(ent);
+                ent.setItemStack(sub);
+                ent.setBillboard(anchor.getBillboard());
+                ent.setVisibleByDefault(false);
+                ent.setBrightness(new Display.Brightness(15, 15));
+                Transformation t = ent.getTransformation();
+                t.getScale().set(0.08f, 0.08f, 0.08f);
+                t.getTranslation().set(lx, ly, 0.02f);
+                ent.setTransformation(t);
+            });
+            anchor.addPassenger(subDisplay);
+            showEntityToPlayer(subDisplay, player);
+            nestedItems.add(subDisplay);
+        }
+    }
+
+    private void clearNestedPreview() {
+        nestedSlot = -1;
+        if (nestedBg != null) {
+            nestedBg.remove();
+            nestedBg = null;
+        }
+        for (ItemDisplay d : nestedItems) {
+            if (d != null) d.remove();
+        }
+        nestedItems.clear();
     }
 
     public TextDisplay getAnchor() { return anchor; }

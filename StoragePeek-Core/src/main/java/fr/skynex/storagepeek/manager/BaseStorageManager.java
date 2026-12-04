@@ -56,6 +56,17 @@ public class BaseStorageManager {
                     }
                 }
             }
+            if (item != null && item.getType() == Material.BUNDLE) {
+                if (item.getItemMeta() instanceof org.bukkit.inventory.meta.BundleMeta bundleMeta) {
+                    Inventory bundleInv = org.bukkit.Bukkit.createInventory(null, 27, net.kyori.adventure.text.Component.text("Bundle"));
+                    for (ItemStack bi : bundleMeta.getItems()) {
+                        if (bi != null && bi.getType() != Material.AIR) {
+                            bundleInv.addItem(bi.clone());
+                        }
+                    }
+                    return bundleInv;
+                }
+            }
             return null;
         }
         if (block != null) {

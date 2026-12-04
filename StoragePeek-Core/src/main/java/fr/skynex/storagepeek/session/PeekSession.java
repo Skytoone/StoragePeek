@@ -27,6 +27,17 @@ public class PeekSession {
         ALL, RESOURCES, FOOD, EQUIPMENT
     }
 
+    public enum SortMode {
+        NAME("Name"), QUANTITY("Qty"), CATEGORY("Cat");
+        private final String label;
+        SortMode(String label) { this.label = label; }
+        public String getLabel() { return label; }
+        public SortMode next() {
+            SortMode[] vals = values();
+            return vals[(ordinal() + 1) % vals.length];
+        }
+    }
+
     private final StoragePeek plugin;
     private final Player player;
     private final Block block;
@@ -116,6 +127,10 @@ public class PeekSession {
     private int currentPage = 0;
     private int sortAnimationTicks = 0;
     private int columns;
+    private SortMode sortMode = SortMode.NAME;
+    private boolean pinned = false;
+    private boolean coopShared = false;
+    private Location pinnedLocation = null;
 
     public PeekSession(Player player, Block block, Entity entity) {
         this.plugin = StoragePeek.getInstance();
@@ -614,6 +629,22 @@ public class PeekSession {
                     }
                 }
             }
+        } else if (item != null && item.getType() == Material.BUNDLE) {
+            if (item.getItemMeta() instanceof org.bukkit.inventory.meta.BundleMeta bundleMeta) {
+                java.util.List<ItemStack> items = new java.util.ArrayList<>();
+                for (ItemStack invItem : inventory.getContents()) {
+                    if (invItem != null && invItem.getType() != Material.AIR) {
+                        items.add(invItem.clone());
+                    }
+                }
+                bundleMeta.setItems(items);
+                item.setItemMeta(bundleMeta);
+                if (handSlot == EquipmentSlot.HAND) {
+                    player.getInventory().setItemInMainHand(item);
+                } else {
+                    player.getInventory().setItemInOffHand(item);
+                }
+            }
         }
     }
 
@@ -632,6 +663,13 @@ public class PeekSession {
     }
 
     private void updateDisplayCenter() {
+        if (pinned && pinnedLocation != null && pinnedLocation.getWorld() != null) {
+            centerCache.setWorld(pinnedLocation.getWorld());
+            centerCache.setX(pinnedLocation.getX());
+            centerCache.setY(pinnedLocation.getY());
+            centerCache.setZ(pinnedLocation.getZ());
+            return;
+        }
         player.getLocation(tempLoc);
         tempLoc.setY(tempLoc.getY() + player.getEyeHeight());
         double ex = tempLoc.getX();
@@ -846,6 +884,30 @@ public class PeekSession {
         return filterMaterial;
     }
 
+    public int getColumns() { return columns; }
+    public SortMode getSortMode() { return sortMode; }
+    public void cycleSortMode() { this.sortMode = this.sortMode.next(); }
+    public boolean isPinned() { return pinned; }
+    public void setPinned(boolean pinned) {
+        this.pinned = pinned;
+        this.pinnedLocation = pinned ? centerCache.clone() : null;
+        if (pinned) setFrozen(true);
+    }
+    public boolean isCoopShared() { return coopShared || plugin.getCoopPlayers().contains(player.getUniqueId()); }
+    public void setCoopShared(boolean coopShared) { this.coopShared = coopShared; }
+    public void setPinnedLocation(Location loc) { this.pinnedLocation = loc != null ? loc.clone() : null; }
+
+    public String getTargetActionButton() {
+        if (inventory == null) return null;
+        int rows = (int) Math.ceil((double) inventory.getSize() / columns);
+        double btnY = -((rows * spacing) / 2.0) - 0.14;
+        if (Math.abs(lookY - btnY) > 0.10) return null;
+        if (Math.abs(lookX - (-0.38)) <= 0.16) return "SORT";
+        if (Math.abs(lookX - 0.0) <= 0.16) return "STACK";
+        if (Math.abs(lookX - 0.38) <= 0.16) return "PIN";
+        return null;
+    }
+
     public Interaction getInteractionEntity() {
         return displayManager.getInteractionEntity();
     }
@@ -864,12 +926,16 @@ public class PeekSession {
 
     public boolean isValid() {
         if (displayManager.isCleanedUp()) return false;
+        if (pinned && pinnedLocation != null) {
+            if (!player.isOnline() || !player.getWorld().equals(pinnedLocation.getWorld())) return false;
+            if (pinnedLocation.distanceSquared(player.getLocation()) > 576.0) return false;
+        }
         if (handSlot != null) {
             if (!player.isSneaking()) return false;
             ItemStack item = handSlot == EquipmentSlot.HAND ? 
                 player.getInventory().getItemInMainHand() : 
                 player.getInventory().getItemInOffHand();
-            if (item == null || !org.bukkit.Tag.SHULKER_BOXES.isTagged(item.getType())) {
+            if (item == null || (!org.bukkit.Tag.SHULKER_BOXES.isTagged(item.getType()) && item.getType() != Material.BUNDLE)) {
                 return false;
             }
             return true;

@@ -114,3 +114,21 @@ permissions:
   storagepeek.bypass.protection:
     description: Allows players to bypass region/land protection checks when peeking containers.
     default: op
+  storagepeek.pin:
+    description: Allows pinning the 3D HUD in place.
+    default: true
+  storagepeek.compare:
+    description: Allows side-by-side 3D container comparison.
+    default: true
+  storagepeek.coop:
+    description: Allows sharing the 3D HUD with nearby players.
+    default: true
+  storagepeek.alert:
+    description: Allows setting low-stock 3D alerts on containers.
+    default: true
+  storagepeek.network:
+    description: Allows visualizing nearby hopper and redstone networks.
+    default: true
+  storagepeek.inspect:
+    description: Allows admins to inspect player ender chests and inventories in 3D.
+    default: op

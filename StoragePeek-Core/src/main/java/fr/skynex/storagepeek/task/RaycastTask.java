@@ -157,6 +157,16 @@ public class RaycastTask extends BukkitRunnable {
         double maxDist = plugin.getMaxDistance();
         UUID uuid = player.getUniqueId();
 
+        PeekSession pinnedCompare = plugin.getPinnedSessions().get(uuid);
+        if (pinnedCompare != null) {
+            if (pinnedCompare.isValid()) {
+                pinnedCompare.update(true);
+            } else {
+                pinnedCompare.cleanup(true);
+                plugin.getPinnedSessions().remove(uuid);
+            }
+        }
+
         // Skip and cleanup if player has toggled StoragePeek off (Fast cache lookup)
         if (plugin.getDisabledPlayers().contains(uuid)) {
             PeekSession session = plugin.getActiveSessions().remove(uuid);
@@ -405,11 +415,11 @@ public class RaycastTask extends BukkitRunnable {
             org.bukkit.inventory.EquipmentSlot shulkerSlot = null;
             if (player.isSneaking()) {
                 org.bukkit.inventory.ItemStack handItem = player.getInventory().getItemInMainHand();
-                if (handItem != null && org.bukkit.Tag.SHULKER_BOXES.isTagged(handItem.getType())) {
+                if (handItem != null && (org.bukkit.Tag.SHULKER_BOXES.isTagged(handItem.getType()) || handItem.getType() == Material.BUNDLE)) {
                     shulkerSlot = org.bukkit.inventory.EquipmentSlot.HAND;
                 } else {
                     org.bukkit.inventory.ItemStack offHandItem = player.getInventory().getItemInOffHand();
-                    if (offHandItem != null && org.bukkit.Tag.SHULKER_BOXES.isTagged(offHandItem.getType())) {
+                    if (offHandItem != null && (org.bukkit.Tag.SHULKER_BOXES.isTagged(offHandItem.getType()) || offHandItem.getType() == Material.BUNDLE)) {
                         shulkerSlot = org.bukkit.inventory.EquipmentSlot.OFF_HAND;
                     }
                 }
@@ -438,7 +448,7 @@ public class RaycastTask extends BukkitRunnable {
                 }
             } else {
                 if (currentSession != null) {
-                    if (currentSession.isFrozen()) {
+                    if (currentSession.isFrozen() || currentSession.isPinned()) {
                         currentSession.update(true);
                         return;
                     }

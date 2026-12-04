@@ -20,6 +20,8 @@ public final class StoragePeek extends JavaPlugin {
 
     private static StoragePeek instance;
     private final Map<UUID, PeekSession> activeSessions = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<UUID, PeekSession> pinnedSessions = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.Set<UUID> coopPlayers = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final java.util.Set<UUID> disabledPlayers = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private fr.skynex.storagepeek.manager.RaycastTaskManager raycastTaskManager;
     private fr.skynex.storagepeek.manager.DisplayEntityManager displayEntityManager;
@@ -44,6 +46,9 @@ public final class StoragePeek extends JavaPlugin {
     private fr.skynex.storagepeek.hook.VaultXHook vaultXHook;
     private fr.skynex.storagepeek.hook.SethomeXHook sethomeXHook;
     private fr.skynex.storagepeek.manager.AdaptivePerformanceManager performanceManager;
+    private fr.skynex.storagepeek.manager.StockAlertManager stockAlertManager;
+    private fr.skynex.storagepeek.hook.ShopEconomyHook shopEconomyHook;
+    private fr.skynex.storagepeek.hook.RpgItemHook rpgItemHook;
 
     public fr.skynex.storagepeek.manager.BaseStorageManager getBaseStorageManager() {
         return baseStorageManager;
@@ -59,6 +64,18 @@ public final class StoragePeek extends JavaPlugin {
 
     public fr.skynex.storagepeek.manager.AdaptivePerformanceManager getPerformanceManager() {
         return performanceManager;
+    }
+
+    public fr.skynex.storagepeek.manager.StockAlertManager getStockAlertManager() {
+        return stockAlertManager;
+    }
+
+    public fr.skynex.storagepeek.hook.ShopEconomyHook getShopEconomyHook() {
+        return shopEconomyHook;
+    }
+
+    public fr.skynex.storagepeek.hook.RpgItemHook getRpgItemHook() {
+        return rpgItemHook;
     }
 
 
@@ -88,12 +105,15 @@ public final class StoragePeek extends JavaPlugin {
         this.vaultXHook = new fr.skynex.storagepeek.hook.VaultXHook();
         this.sethomeXHook = new fr.skynex.storagepeek.hook.SethomeXHook();
         this.performanceManager = new fr.skynex.storagepeek.manager.AdaptivePerformanceManager(this);
+        this.stockAlertManager = new fr.skynex.storagepeek.manager.StockAlertManager(this);
         this.containerHistoryManager = new fr.skynex.storagepeek.manager.ContainerHistoryManager();
         this.visualizerManager = new fr.skynex.storagepeek.visualizer.VisualizerManager(this);
         this.storageDashboardGUI = new fr.skynex.storagepeek.gui.StorageDashboardGUI(this);
         this.configManager.loadConfigurationCache();
 
         fr.skynex.storagepeek.api.StoragePeekProvider.setInstance(new fr.skynex.storagepeek.api.impl.StoragePeekAPIImpl(this));
+        this.shopEconomyHook = new fr.skynex.storagepeek.hook.ShopEconomyHook();
+        this.rpgItemHook = new fr.skynex.storagepeek.hook.RpgItemHook();
 
         int cleaned = purgeOrphanedEntities();
         if (cleaned > 0) {
@@ -124,7 +144,10 @@ public final class StoragePeek extends JavaPlugin {
 
 
 
-        this.lootChestGlowTaskHandle = fr.skynex.storagepeek.util.FoliaScheduler.runTimer(this, null, () -> new fr.skynex.storagepeek.visualizer.LootChestGlowTask(this).run(), 20L, 20L);
+        this.lootChestGlowTaskHandle = fr.skynex.storagepeek.util.FoliaScheduler.runTimer(this, null, () -> {
+            new fr.skynex.storagepeek.visualizer.LootChestGlowTask(this).run();
+            if (stockAlertManager != null) stockAlertManager.tickAll();
+        }, 20L, 20L);
 
         for (Player player : getServer().getOnlinePlayers()) {
             startRaycastTask(player);
@@ -180,8 +203,14 @@ public final class StoragePeek extends JavaPlugin {
         if (lootChestGlowTaskHandle != null) {
             lootChestGlowTaskHandle.cancel();
         }
+        if (stockAlertManager != null) {
+            stockAlertManager.cleanupAll();
+        }
         activeSessions.values().forEach(session -> session.cleanup(true));
         activeSessions.clear();
+        pinnedSessions.values().forEach(session -> session.cleanup(true));
+        pinnedSessions.clear();
+        coopPlayers.clear();
         disabledPlayers.clear();
         fr.skynex.storagepeek.session.PeekSessionDisplayManager.clearBlockDataCache();
         fr.skynex.storagepeek.api.StoragePeekProvider.setInstance(null);
@@ -193,6 +222,14 @@ public final class StoragePeek extends JavaPlugin {
 
     public Map<UUID, PeekSession> getActiveSessions() {
         return activeSessions;
+    }
+
+    public Map<UUID, PeekSession> getPinnedSessions() {
+        return pinnedSessions;
+    }
+
+    public java.util.Set<UUID> getCoopPlayers() {
+        return coopPlayers;
     }
 
     public java.util.Set<UUID> getDisabledPlayers() {

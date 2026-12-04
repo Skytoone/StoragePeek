@@ -39,6 +39,12 @@ public class StoragePeekCommand implements CommandExecutor, TabCompleter {
         register(new LabelSubCommand(plugin));
         register(new CreateThemeSubCommand(plugin));
         register(new StatsSubCommand(plugin));
+        register(new PinSubCommand(plugin));
+        register(new CompareSubCommand(plugin));
+        register(new CoopSubCommand(plugin));
+        register(new AlertSubCommand(plugin));
+        register(new NetworkSubCommand(plugin));
+        register(new InspectSubCommand(plugin));
     }
 
     private void register(SubCommand subCommand) {
@@ -75,6 +81,12 @@ public class StoragePeekCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage("§e/storagepeek stats [radius] §7- Display 3D base storage statistics dashboard.");
         sender.sendMessage("§e/storagepeek find <item> §7- Point compass arrow to nearby chest containing item.");
         sender.sendMessage("§e/storagepeek deposit [radius] §7- Auto-deposit matching items into nearby chests.");
+        sender.sendMessage("§e/storagepeek pin §7- Pin/unpin the active 3D HUD in place.");
+        sender.sendMessage("§e/storagepeek compare §7- Pin a container for side-by-side 3D comparison.");
+        sender.sendMessage("§e/storagepeek coop §7- Toggle Coop 3D HUD sharing with nearby players.");
+        sender.sendMessage("§e/storagepeek alert <item|clear> [min] §7- Set low-stock 3D alert on targeted container.");
+        sender.sendMessage("§e/storagepeek network [radius] §7- Visualize nearby hopper/redstone flows.");
+        sender.sendMessage("§e/storagepeek inspect <player> [enderchest|inventory] §7- Admin 3D player inspection.");
         sender.sendMessage("§e/storagepeek purge §7- Purge orphaned display entities.");
         return true;
     }
