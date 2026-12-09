@@ -133,39 +133,24 @@ public class PeekSession {
     private Location pinnedLocation = null;
 
     public PeekSession(Player player, Block block, Entity entity) {
-        this.plugin = StoragePeek.getInstance();
-        this.player = player;
-        this.block = block;
-        this.entity = entity;
-        this.handSlot = null;
-        this.inventory = findInventory();
-        this.containerCenter = resolveContainerCenter();
-        this.spacing = plugin.getSlotSpacing();
-        this.distance = plugin.getDisplayDistance();
-        this.smoothedDistance = this.distance;
-        this.syncFreq = plugin.getSyncFrequency();
-
-        this.textScale = plugin.getTextScale();
-        this.textYOffset = plugin.getTextYOffset();
-        this.textZOffset = plugin.getTextZOffset();
-
-        this.themeHelper = new PeekSessionTheme(plugin);
-        this.displayManager = new PeekSessionDisplayManager(plugin, this);
-
-        loadThemeConfig();
-        setupDynamics();
-        spawnDisplays();
-        if (block != null) {
-            sendContainerAnimation(player, block, true);
-        }
+        this(player, block, entity, null, null, false, block != null);
     }
 
     public PeekSession(Player player, Block block, Entity entity, Inventory virtualInventory, String virtualTitle) {
+        this(player, block, entity, null, virtualInventory, true, false);
+    }
+
+    public PeekSession(Player player, EquipmentSlot handSlot) {
+        this(player, null, null, handSlot, null, true, false);
+    }
+
+    private PeekSession(Player player, Block block, Entity entity, EquipmentSlot handSlot,
+                        Inventory virtualInventory, boolean initiallyFrozen, boolean playOpenAnimation) {
         this.plugin = StoragePeek.getInstance();
         this.player = player;
         this.block = block;
         this.entity = entity;
-        this.handSlot = null;
+        this.handSlot = handSlot;
         this.inventory = virtualInventory != null ? virtualInventory : findInventory();
         this.containerCenter = resolveContainerCenter();
         this.spacing = plugin.getSlotSpacing();
@@ -182,34 +167,13 @@ public class PeekSession {
 
         loadThemeConfig();
         setupDynamics();
-        this.frozen = true;
+        if (initiallyFrozen) {
+            this.frozen = true;
+        }
         spawnDisplays();
-    }
-
-    public PeekSession(Player player, EquipmentSlot handSlot) {
-        this.plugin = StoragePeek.getInstance();
-        this.player = player;
-        this.block = null;
-        this.entity = null;
-        this.handSlot = handSlot;
-        this.inventory = findInventory();
-        this.containerCenter = resolveContainerCenter();
-        this.spacing = plugin.getSlotSpacing();
-        this.distance = plugin.getDisplayDistance();
-        this.smoothedDistance = this.distance;
-        this.syncFreq = plugin.getSyncFrequency();
-
-        this.textScale = plugin.getTextScale();
-        this.textYOffset = plugin.getTextYOffset();
-        this.textZOffset = plugin.getTextZOffset();
-
-        this.themeHelper = new PeekSessionTheme(plugin);
-        this.displayManager = new PeekSessionDisplayManager(plugin, this);
-
-        loadThemeConfig();
-        setupDynamics();
-        this.frozen = true;
-        spawnDisplays();
+        if (playOpenAnimation && block != null) {
+            sendContainerAnimation(player, block, true);
+        }
     }
 
     public EquipmentSlot getHandSlot() { return handSlot; }
@@ -450,8 +414,12 @@ public class PeekSession {
             }
         }
 
-        if (++updateCounter % syncFreq == 0) {
-            syncInventory();
+        if (updateCounter % syncFreq == 0) {
+            if (FoliaScheduler.isFolia() && block != null && !org.bukkit.Bukkit.isOwnedByCurrentRegion(block.getLocation())) {
+                FoliaScheduler.runRegionTask(plugin, block.getLocation(), this::syncInventory);
+            } else {
+                syncInventory();
+            }
         }
     }
 
@@ -603,7 +571,7 @@ public class PeekSession {
     }
 
     public void refresh() {
-        cleanup(false);
+        cleanup(true);
         spawnDisplays();
         update(true);
     }

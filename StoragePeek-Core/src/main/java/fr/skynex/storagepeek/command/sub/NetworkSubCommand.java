@@ -21,13 +21,22 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-public class NetworkSubCommand implements SubCommand {
+public class NetworkSubCommand implements SubCommand, org.bukkit.event.Listener {
 
     private final StoragePeek plugin;
     private final Map<UUID, FoliaScheduler.RepeatingTask> activeTasks = new ConcurrentHashMap<>();
 
     public NetworkSubCommand(StoragePeek plugin) {
         this.plugin = plugin;
+        org.bukkit.Bukkit.getPluginManager().registerEvents(this, plugin);
+    }
+
+    @org.bukkit.event.EventHandler
+    public void onPlayerQuit(org.bukkit.event.player.PlayerQuitEvent event) {
+        FoliaScheduler.RepeatingTask task = activeTasks.remove(event.getPlayer().getUniqueId());
+        if (task != null) {
+            task.cancel();
+        }
     }
 
     @Override
@@ -63,26 +72,40 @@ public class NetworkSubCommand implements SubCommand {
         }
         final int r = radius;
         final int[] ticks = {0};
-        FoliaScheduler.RepeatingTask task = FoliaScheduler.runTimer(plugin, player, () -> {
-            if (!player.isOnline() || ticks[0]++ >= 30) {
-                FoliaScheduler.RepeatingTask t = activeTasks.remove(player.getUniqueId());
-                if (t != null) t.cancel();
-                return;
+        activeTasks.compute(player.getUniqueId(), (uuid, prev) -> {
+            if (prev != null) {
+                prev.cancel();
             }
-            renderNetwork(player, r);
-        }, 1L, 10L);
-        activeTasks.put(player.getUniqueId(), task);
+            return FoliaScheduler.runTimer(plugin, player, () -> {
+                if (!player.isOnline() || ticks[0]++ >= 30) {
+                    FoliaScheduler.RepeatingTask t = activeTasks.remove(uuid);
+                    if (t != null) t.cancel();
+                    return;
+                }
+                renderNetwork(player, r);
+            }, 1L, 10L);
+        });
         player.sendMessage("§a[StoragePeek] §fVue réseau activée (15s, rayon " + r + "m) : §aVert = Fluide§f, §cRouge = Bloqué/Plein§f, §eJaune = Vide.");
         return true;
     }
 
     private void renderNetwork(Player player, int radius) {
         Location center = player.getLocation();
+        org.bukkit.World world = center.getWorld();
+        if (world == null) return;
         int px = center.getBlockX(), py = center.getBlockY(), pz = center.getBlockZ();
-        for (int dx = -radius; dx <= radius; dx++) {
-            for (int dy = -radius / 2; dy <= radius / 2; dy++) {
-                for (int dz = -radius; dz <= radius; dz++) {
-                    Block block = center.getWorld().getBlockAt(px + dx, py + dy, pz + dz);
+        int minY = py - radius / 2, maxY = py + radius / 2;
+        double radiusSq = (double) radius * radius;
+        int minChunkX = (px - radius) >> 4, maxChunkX = (px + radius) >> 4;
+        int minChunkZ = (pz - radius) >> 4, maxChunkZ = (pz + radius) >> 4;
+
+        for (int cx = minChunkX; cx <= maxChunkX; cx++) {
+            for (int cz = minChunkZ; cz <= maxChunkZ; cz++) {
+                if (!world.isChunkLoaded(cx, cz)) continue;
+                for (org.bukkit.block.BlockState state : world.getChunkAt(cx, cz).getTileEntities(false)) {
+                    Block block = state.getBlock();
+                    if (block.getY() < minY || block.getY() > maxY) continue;
+                    if (block.getLocation().distanceSquared(center) > radiusSq) continue;
                     Material type = block.getType();
                     if (type != Material.HOPPER && type != Material.DROPPER && type != Material.DISPENSER && type != Material.CRAFTER) {
                         continue;
@@ -90,14 +113,10 @@ public class NetworkSubCommand implements SubCommand {
                     if (!(block.getBlockData() instanceof Directional dir)) continue;
                     Block target = block.getRelative(dir.getFacing());
                     boolean blocked = block.isBlockPowered() || block.isBlockIndirectlyPowered();
-                    boolean empty = false;
-                    if (block.getState() instanceof Container c) {
-                        empty = c.getInventory().isEmpty();
-                    }
+                    boolean empty = (state instanceof Container c) && c.getInventory().isEmpty();
                     boolean targetFull = false;
                     if (target.getState() instanceof Container tc) {
-                        Inventory tinv = tc.getInventory();
-                        targetFull = tinv.firstEmpty() == -1;
+                        targetFull = tc.getInventory().firstEmpty() == -1;
                     }
                     Color color = (blocked || targetFull) ? Color.RED : (empty ? Color.YELLOW : Color.LIME);
                     Particle.DustOptions dust = new Particle.DustOptions(color, 1.0f);

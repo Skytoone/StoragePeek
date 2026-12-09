@@ -257,7 +257,7 @@ public class StoragePeekAPIImpl implements StoragePeekAPI {
             for (int cz = minChunkZ; cz <= maxChunkZ; cz++) {
                 if (!world.isChunkLoaded(cx, cz)) continue;
                 org.bukkit.Chunk chunk = world.getChunkAt(cx, cz);
-                for (org.bukkit.block.BlockState state : chunk.getTileEntities()) {
+                for (org.bukkit.block.BlockState state : chunk.getTileEntities(false)) {
                     Block block = state.getBlock();
                     if (block.getLocation().distanceSquared(center) <= radiusSq) {
                         if (plugin.getHookManager().isCustomContainer(block) || plugin.getRaycastTask().getAllowedBlocks().contains(block.getType())) {
@@ -351,7 +351,9 @@ public class StoragePeekAPIImpl implements StoragePeekAPI {
             return false;
         }
 
-        sessionPages.put(player.getUniqueId(), Math.max(0, pageEvent.getNewPage()));
+        int newPage = Math.max(0, pageEvent.getNewPage());
+        sessionPages.put(player.getUniqueId(), newPage);
+        session.setCurrentPage(newPage);
         session.refresh();
         return true;
     }
@@ -449,5 +451,27 @@ public class StoragePeekAPIImpl implements StoragePeekAPI {
     @Nullable
     public CustomTheme getCustomTheme(@NotNull String themeId) {
         return customThemes.get(themeId.toUpperCase());
+    }
+
+    public void clearContainerData(@NotNull Block block) {
+        Location loc = block.getLocation();
+        containerBeamColors.remove(loc);
+        containerTaglines.remove(loc);
+    }
+
+    public void cleanupWorld(@NotNull org.bukkit.World world) {
+        containerBeamColors.keySet().removeIf(loc -> world.equals(loc.getWorld()));
+        containerTaglines.keySet().removeIf(key -> key instanceof Location loc && world.equals(loc.getWorld()));
+    }
+
+    public void clearAll() {
+        customThemes.clear();
+        securityFilters.clear();
+        containerTaglines.clear();
+        slotHoverSounds.clear();
+        sessionPages.clear();
+        customTransforms.clear();
+        itemValuers.clear();
+        containerBeamColors.clear();
     }
 }

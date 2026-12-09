@@ -9,17 +9,26 @@ import java.lang.reflect.Method;
 import java.util.UUID;
 
 public class BoltHook implements ProtectionHook {
+    private Class<?> apiClass;
+    private Method canAccessMethod;
+    private boolean initFailed = false;
+
     @Override
     public boolean canAccess(Player player, Location location) {
         if (player == null || location == null) return true;
+        if (initFailed) return false;
         try {
-            Class<?> apiClass = Class.forName("org.popcraft.bolt.BoltAPI");
+            if (apiClass == null) {
+                apiClass = Class.forName("org.popcraft.bolt.BoltAPI");
+                canAccessMethod = apiClass.getMethod("canAccess", Block.class, UUID.class, String[].class);
+            }
             Object api = Bukkit.getServicesManager().load(apiClass);
-            if (api == null) return true;
-            Method canAccess = apiClass.getMethod("canAccess", Block.class, UUID.class, String[].class);
-            return (boolean) canAccess.invoke(api, location.getBlock(), player.getUniqueId(), new String[]{"interact"});
+            if (api == null) return false;
+            return (boolean) canAccessMethod.invoke(api, location.getBlock(), player.getUniqueId(), new String[]{"interact"});
         } catch (Throwable t) {
-            return true;
+            initFailed = true;
+            Bukkit.getLogger().warning("[StoragePeek] BoltHook failed, failing closed: " + t.getMessage());
+            return false;
         }
     }
 }

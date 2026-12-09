@@ -89,7 +89,7 @@ public class HistorySubCommand implements SubCommand {
         plugin.playConfigSound(player, "sort", Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.8f, 1.2f);
         player.sendMessage("§a[StoragePeek] Displaying 3D audit hologram above container!");
 
-        FoliaScheduler.runLater(plugin, player, () -> {
+        FoliaScheduler.runLater(plugin, textDisplay, () -> {
             if (textDisplay.isValid()) {
                 textDisplay.remove();
             }

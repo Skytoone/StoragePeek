@@ -13,7 +13,7 @@ public class ProtectionManager {
 
     private record NamedHook(String pluginName, ProtectionHook hook) {}
 
-    private final List<NamedHook> activeHooks = new ArrayList<>();
+    private final List<NamedHook> activeHooks = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     public ProtectionManager() {
         reloadHooks();

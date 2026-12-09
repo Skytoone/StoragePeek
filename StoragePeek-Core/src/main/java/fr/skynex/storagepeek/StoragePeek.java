@@ -206,6 +206,12 @@ public final class StoragePeek extends JavaPlugin {
         if (stockAlertManager != null) {
             stockAlertManager.cleanupAll();
         }
+        if (performanceManager != null) {
+            performanceManager.shutdown();
+        }
+        if (fr.skynex.storagepeek.api.StoragePeekProvider.get() instanceof fr.skynex.storagepeek.api.impl.StoragePeekAPIImpl apiImpl) {
+            apiImpl.clearAll();
+        }
         activeSessions.values().forEach(session -> session.cleanup(true));
         activeSessions.clear();
         pinnedSessions.values().forEach(session -> session.cleanup(true));
@@ -214,6 +220,7 @@ public final class StoragePeek extends JavaPlugin {
         disabledPlayers.clear();
         fr.skynex.storagepeek.session.PeekSessionDisplayManager.clearBlockDataCache();
         fr.skynex.storagepeek.api.StoragePeekProvider.setInstance(null);
+        instance = null;
     }
 
     public static StoragePeek getInstance() {

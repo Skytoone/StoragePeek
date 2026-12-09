@@ -57,6 +57,10 @@ public class StoragePeekPAPIExpansion extends PlaceholderExpansion {
         PeekSession session = plugin.getActiveSessions().get(player.getUniqueId());
         StoragePeekAPIImpl apiImpl = (StoragePeekAPIImpl) fr.skynex.storagepeek.api.StoragePeekProvider.get();
 
+        boolean onSafeThread = fr.skynex.storagepeek.util.FoliaScheduler.isFolia()
+                ? org.bukkit.Bukkit.isOwnedByCurrentRegion(player)
+                : org.bukkit.Bukkit.isPrimaryThread();
+
         switch (identifier.toLowerCase()) {
             case "session_active":
                 return session != null ? "Yes" : "No";
@@ -65,6 +69,7 @@ public class StoragePeekPAPIExpansion extends PlaceholderExpansion {
                 return String.valueOf(plugin.getDisabledPlayers().contains(player.getUniqueId()));
 
             case "active_theme":
+                if (!onSafeThread) return "DEFAULT";
                 String theme = "DEFAULT";
                 org.bukkit.persistence.PersistentDataContainer pdc = player.getPersistentDataContainer();
                 if (pdc.has(plugin.getThemeKey(), org.bukkit.persistence.PersistentDataType.STRING)) {
@@ -73,6 +78,7 @@ public class StoragePeekPAPIExpansion extends PlaceholderExpansion {
                 return theme != null ? theme.toUpperCase() : "DEFAULT";
 
             case "nearest_chest_distance":
+                if (!onSafeThread) return "N/A";
                 Location target = plugin.getRaycastTask().getCompassTarget(player);
                 if (target != null && target.getWorld() != null && target.getWorld().equals(player.getWorld())) {
                     double dist = player.getLocation().distance(target);
@@ -81,6 +87,7 @@ public class StoragePeekPAPIExpansion extends PlaceholderExpansion {
                 return "N/A";
 
             case "session_block_type":
+                if (!onSafeThread) return "NONE";
                 if (session != null && session.getBlock() != null) {
                     return session.getBlock().getType().name();
                 }
@@ -93,6 +100,7 @@ public class StoragePeekPAPIExpansion extends PlaceholderExpansion {
                 return "0";
 
             case "session_item_count":
+                if (!onSafeThread) return "0";
                 if (session != null) {
                     Inventory inv = session.getInventory();
                     if (inv != null) {
@@ -108,6 +116,7 @@ public class StoragePeekPAPIExpansion extends PlaceholderExpansion {
                 return "0";
 
             case "session_total_value":
+                if (!onSafeThread) return "0.00";
                 if (session != null && session.getBlock() != null) {
                     double val = apiImpl.getContainerTotalValue(session.getBlock(), player);
                     return String.format("%.2f", val);
@@ -115,6 +124,7 @@ public class StoragePeekPAPIExpansion extends PlaceholderExpansion {
                 return "0.00";
 
             case "session_tagline":
+                if (!onSafeThread) return "";
                 if (session != null && session.getBlock() != null) {
                     String tagline = apiImpl.getContainerTagline(session.getBlock(), session.getEntity());
                     return tagline != null ? tagline : "";

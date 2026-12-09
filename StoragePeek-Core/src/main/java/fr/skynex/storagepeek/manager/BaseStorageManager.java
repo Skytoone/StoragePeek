@@ -200,6 +200,9 @@ public class BaseStorageManager {
 
     public double getCachedItemValue(fr.skynex.storagepeek.api.impl.StoragePeekAPIImpl apiImpl, ItemStack item) {
         if (item == null || item.getType() == Material.AIR) return 0.0;
+        if (item.hasItemMeta()) {
+            return apiImpl.getItemValue(item.asOne()) * item.getAmount();
+        }
         long now = System.currentTimeMillis();
         CachedValue cached = itemValueCache.get(item.getType());
         if (cached != null && (now - cached.timestamp()) < 15000L) {
@@ -316,8 +319,8 @@ public class BaseStorageManager {
             }
         }, 1L, 10L);
 
-        FoliaScheduler.runLater(plugin, player, () -> {
-            task.cancel();
+        FoliaScheduler.runLater(plugin, player, task::cancel, 300L);
+        FoliaScheduler.runLater(plugin, waypoint, () -> {
             if (waypoint.isValid()) waypoint.remove();
         }, 300L);
     }

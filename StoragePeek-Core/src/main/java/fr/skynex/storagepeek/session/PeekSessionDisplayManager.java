@@ -84,6 +84,7 @@ public class PeekSessionDisplayManager {
                               float textScale, float textYOffset, float textZOffset, EquipmentSlot handSlot,
                               Block block, Entity entity, Player player, String searchQuery, int currentPage) {
         if (inventory == null) return;
+        cleanedUp = false;
         isSpawning = true;
         try {
             int size = inventory.getSize();
@@ -272,9 +273,14 @@ public class PeekSessionDisplayManager {
                         if (ent.isValid()) {
                             player.showEntity(plugin, ent);
                             if (session.isCoopShared()) {
+                                Location entLoc = ent.getLocation();
                                 for (Player other : ent.getWorld().getPlayers()) {
-                                    if (!other.equals(player) && other.getLocation().distanceSquared(ent.getLocation()) <= 100.0) {
-                                        other.showEntity(plugin, ent);
+                                    if (!other.equals(player)) {
+                                        FoliaScheduler.runTask(plugin, other, () -> {
+                                            if (other.isOnline() && ent.isValid() && other.getWorld().equals(entLoc.getWorld()) && other.getLocation().distanceSquared(entLoc) <= 100.0) {
+                                                other.showEntity(plugin, ent);
+                                            }
+                                        });
                                     }
                                 }
                             }
@@ -920,9 +926,14 @@ public class PeekSessionDisplayManager {
                     if (entity.isValid() && player.isOnline()) {
                         player.showEntity(plugin, entity);
                         if (session.isCoopShared()) {
+                            Location entLoc = entity.getLocation();
                             for (Player other : entity.getWorld().getPlayers()) {
-                                if (!other.equals(player) && other.getLocation().distanceSquared(entity.getLocation()) <= 100.0) {
-                                    other.showEntity(plugin, entity);
+                                if (!other.equals(player)) {
+                                    FoliaScheduler.runTask(plugin, other, () -> {
+                                        if (other.isOnline() && entity.isValid() && other.getWorld().equals(entLoc.getWorld()) && other.getLocation().distanceSquared(entLoc) <= 100.0) {
+                                            other.showEntity(plugin, entity);
+                                        }
+                                    });
                                 }
                             }
                         }

@@ -19,7 +19,7 @@ import java.util.List;
 
 public class HookManager {
 
-    private final List<ContainerHook> activeHooks = new ArrayList<>();
+    private final List<ContainerHook> activeHooks = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final List<fr.skynex.storagepeek.api.provider.CustomContainerProvider> customContainerProviders = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     public HookManager() {

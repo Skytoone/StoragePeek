@@ -14,30 +14,30 @@ public class CombatHookManager {
     private final StoragePeek plugin;
 
     // Reflection caches
-    private boolean combatLogXChecked = false;
-    private Plugin clxPlugin = null;
-    private Method clxGetCombatManager = null;
-    private Method clxIsInCombat = null;
-    private Object clxCombatManagerInstance = null;
+    private volatile boolean combatLogXChecked = false;
+    private volatile Plugin clxPlugin = null;
+    private volatile Method clxGetCombatManager = null;
+    private volatile Method clxIsInCombat = null;
+    private volatile Object clxCombatManagerInstance = null;
 
-    private boolean combatTagPlusChecked = false;
-    private Plugin ctpPlugin = null;
-    private Method ctpGetTagManager = null;
-    private Method ctpIsTagged = null;
-    private Object ctpTagManagerInstance = null;
+    private volatile boolean combatTagPlusChecked = false;
+    private volatile Plugin ctpPlugin = null;
+    private volatile Method ctpGetTagManager = null;
+    private volatile Method ctpIsTagged = null;
+    private volatile Object ctpTagManagerInstance = null;
 
-    private boolean pvpManagerChecked = false;
-    private Plugin pmPlugin = null;
-    private Method pmGetPlayerHandler = null;
-    private Method pmGet = null;
-    private Method pmIsInCombat = null;
-    private Object pmPlayerHandlerInstance = null;
+    private volatile boolean pvpManagerChecked = false;
+    private volatile Plugin pmPlugin = null;
+    private volatile Method pmGetPlayerHandler = null;
+    private volatile Method pmGet = null;
+    private volatile Method pmIsInCombat = null;
+    private volatile Object pmPlayerHandlerInstance = null;
 
-    private boolean deluxeCombatChecked = false;
-    private Plugin dcPlugin = null;
-    private Constructor<?> dcApiConstructor = null;
-    private Method dcIsInCombat = null;
-    private Object dcApiInstance = null;
+    private volatile boolean deluxeCombatChecked = false;
+    private volatile Plugin dcPlugin = null;
+    private volatile Constructor<?> dcApiConstructor = null;
+    private volatile Method dcIsInCombat = null;
+    private volatile Object dcApiInstance = null;
 
     public CombatHookManager(StoragePeek plugin) {
         this.plugin = plugin;
@@ -175,10 +175,30 @@ public class CombatHookManager {
         return false;
     }
 
-    public void resetReflectionCache() {
+    public synchronized void resetReflectionCache() {
         combatLogXChecked = false;
+        clxPlugin = null;
+        clxGetCombatManager = null;
+        clxIsInCombat = null;
+        clxCombatManagerInstance = null;
+
         combatTagPlusChecked = false;
+        ctpPlugin = null;
+        ctpGetTagManager = null;
+        ctpIsTagged = null;
+        ctpTagManagerInstance = null;
+
         pvpManagerChecked = false;
+        pmPlugin = null;
+        pmGetPlayerHandler = null;
+        pmGet = null;
+        pmIsInCombat = null;
+        pmPlayerHandlerInstance = null;
+
         deluxeCombatChecked = false;
+        dcPlugin = null;
+        dcApiConstructor = null;
+        dcIsInCombat = null;
+        dcApiInstance = null;
     }
 }

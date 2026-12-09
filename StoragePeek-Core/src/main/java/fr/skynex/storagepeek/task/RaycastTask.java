@@ -9,7 +9,6 @@ import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.util.RayTraceResult;
@@ -23,7 +22,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-public class RaycastTask extends BukkitRunnable {
+public class RaycastTask {
 
     private final Set<Material> allowedBlocks = new HashSet<>();
     private final Set<EntityType> allowedEntities = new HashSet<>();
@@ -128,26 +127,6 @@ public class RaycastTask extends BukkitRunnable {
                 allowedEntities.add(EntityType.valueOf(name));
             } catch (Exception ignored) {
             }
-        }
-    }
-
-    @Override
-    public void run() {
-        compassArrows.keySet().removeIf(uuid -> {
-            Player p = org.bukkit.Bukkit.getPlayer(uuid);
-            if (p == null || !p.isOnline()) {
-                org.bukkit.entity.ItemDisplay display = compassArrows.get(uuid);
-                if (display != null) {
-                    display.remove();
-                }
-                return true;
-            }
-            return false;
-        });
-
-        StoragePeek plugin = StoragePeek.getInstance();
-        for (Player player : plugin.getServer().getOnlinePlayers()) {
-            runForPlayer(player);
         }
     }
 

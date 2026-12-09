@@ -35,31 +35,57 @@ import java.util.UUID;
 
 public class ExhibitionFrameListener implements Listener {
 
+    private final StoragePeek plugin;
     private final NamespacedKey itemKey;
     private final NamespacedKey activeKey;
     private final Map<UUID, ItemDisplay> spawnedDisplays = new java.util.concurrent.ConcurrentHashMap<>();
     private FoliaScheduler.RepeatingTask tickTask;
 
     public ExhibitionFrameListener(StoragePeek plugin) {
+        this.plugin = plugin;
         this.itemKey = new NamespacedKey(plugin, "stored_item");
         this.activeKey = new NamespacedKey(plugin, "exhibition_3d");
 
         // Start ticking displays for rotation
         this.tickTask = FoliaScheduler.runTimer(plugin, null, this::tickRotations, 1L, 1L);
 
-        // Load displays in already loaded chunks
-        FoliaScheduler.runLaterGlobal(plugin, this::loadAllActiveFrames, 5L);
+        // Load displays in already loaded chunks (on Folia, ChunkLoadEvent handles regional chunks safely)
+        if (!FoliaScheduler.isFolia()) {
+            FoliaScheduler.runLaterGlobal(plugin, this::loadAllActiveFrames, 5L);
+        }
     }
 
     private void tickRotations() {
         float angle = (float) (System.currentTimeMillis() / 400.0);
-        for (ItemDisplay display : new HashSet<>(spawnedDisplays.values())) {
-            if (display != null && display.isValid()) {
-                Transformation t = display.getTransformation();
-                t.getLeftRotation().rotationY(angle);
-                display.setTransformation(t);
+        if (FoliaScheduler.isFolia()) {
+            for (Map.Entry<UUID, ItemDisplay> entry : spawnedDisplays.entrySet()) {
+                ItemDisplay display = entry.getValue();
+                if (display == null) {
+                    spawnedDisplays.remove(entry.getKey());
+                    continue;
+                }
+                FoliaScheduler.runTask(plugin, display, () -> {
+                    if (!display.isValid()) {
+                        spawnedDisplays.remove(entry.getKey(), display);
+                        return;
+                    }
+                    Transformation t = display.getTransformation();
+                    t.getLeftRotation().rotationY(angle);
+                    display.setTransformation(t);
+                });
             }
+            return;
         }
+        spawnedDisplays.entrySet().removeIf(entry -> {
+            ItemDisplay display = entry.getValue();
+            if (display == null || !display.isValid()) {
+                return true;
+            }
+            Transformation t = display.getTransformation();
+            t.getLeftRotation().rotationY(angle);
+            display.setTransformation(t);
+            return false;
+        });
     }
 
     private void loadAllActiveFrames() {
@@ -207,7 +233,7 @@ public class ExhibitionFrameListener implements Listener {
         }
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onEntityDamage(EntityDamageByEntityEvent event) {
         Entity entity = event.getEntity();
         if (entity instanceof ItemFrame || entity instanceof GlowItemFrame) {
@@ -223,7 +249,7 @@ public class ExhibitionFrameListener implements Listener {
         }
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onHangingBreak(HangingBreakEvent event) {
         Entity entity = event.getEntity();
         if (entity instanceof ItemFrame || entity instanceof GlowItemFrame) {
@@ -254,6 +280,21 @@ public class ExhibitionFrameListener implements Listener {
                 }
             }
         }
+    }
+
+    @EventHandler
+    public void onWorldUnload(org.bukkit.event.world.WorldUnloadEvent event) {
+        org.bukkit.World world = event.getWorld();
+        spawnedDisplays.entrySet().removeIf(entry -> {
+            ItemDisplay display = entry.getValue();
+            if (display == null || !display.isValid() || world.equals(display.getWorld())) {
+                if (display != null && display.isValid()) {
+                    display.remove();
+                }
+                return true;
+            }
+            return false;
+        });
     }
 
     private String serializeItem(ItemStack item) {

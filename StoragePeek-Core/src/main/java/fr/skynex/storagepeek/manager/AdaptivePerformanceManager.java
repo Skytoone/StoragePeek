@@ -7,8 +7,9 @@ import org.bukkit.entity.Player;
 public class AdaptivePerformanceManager {
 
     private final StoragePeek plugin;
-    private double currentTps = 20.0;
-    private boolean lowPerformanceMode = false;
+    private volatile double currentTps = 20.0;
+    private volatile boolean lowPerformanceMode = false;
+    private fr.skynex.storagepeek.util.FoliaScheduler.RepeatingTask tpsMonitorTask;
 
     public AdaptivePerformanceManager(StoragePeek plugin) {
         this.plugin = plugin;
@@ -16,7 +17,7 @@ public class AdaptivePerformanceManager {
     }
 
     private void startTpsMonitor() {
-        fr.skynex.storagepeek.util.FoliaScheduler.runTimer(plugin, null, () -> {
+        tpsMonitorTask = fr.skynex.storagepeek.util.FoliaScheduler.runTimer(plugin, null, () -> {
             try {
                 double[] tps = Bukkit.getTPS();
                 if (tps != null && tps.length > 0) {
@@ -28,6 +29,13 @@ public class AdaptivePerformanceManager {
                 lowPerformanceMode = false;
             }
         }, 100L, 100L); // Check every 5 seconds
+    }
+
+    public void shutdown() {
+        if (tpsMonitorTask != null) {
+            tpsMonitorTask.cancel();
+            tpsMonitorTask = null;
+        }
     }
 
     public double getCurrentTps() {

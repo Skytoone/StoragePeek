@@ -34,7 +34,7 @@ public class GriefDefenderHook implements ProtectionHook {
     @Override
     public boolean canAccess(Player player, Location loc) {
         if (getCoreMethod == null || getClaimAtMethod == null || isUserTrustedMethod == null || containerTrustType == null) {
-            return true;
+            return false;
         }
         try {
             Object gdCore = getCoreMethod.invoke(null);

@@ -28,14 +28,50 @@ public class VisualizerManager {
                 VisualizerSession session = entry.getValue();
                 
                 // Remove distant/offline viewers
+                Location bLoc = entry.getKey();
+                if (bLoc.getWorld() == null) {
+                    session.cleanup();
+                    it.remove();
+                    continue;
+                }
+                if (fr.skynex.storagepeek.util.FoliaScheduler.isFolia()) {
+                    for (UUID uuid : new ArrayList<>(session.getViewers())) {
+                        Player player = org.bukkit.Bukkit.getPlayer(uuid);
+                        if (player == null || !player.isOnline()) {
+                            session.getViewers().remove(uuid);
+                            continue;
+                        }
+                        fr.skynex.storagepeek.util.FoliaScheduler.runTask(plugin, player, () -> {
+                            Location pLoc = player.getLocation();
+                            if (pLoc.getWorld() == null || !pLoc.getWorld().equals(bLoc.getWorld()) || pLoc.distanceSquared(bLoc) > 100) {
+                                session.removeViewer(player);
+                            }
+                        });
+                    }
+                    fr.skynex.storagepeek.util.FoliaScheduler.runRegionTask(plugin, bLoc, () -> {
+                        if (!session.isValid() || session.getViewers().isEmpty()) {
+                            session.cleanup();
+                            activeSessions.remove(bLoc, session);
+                            return;
+                        }
+                        try {
+                            session.update();
+                        } catch (Throwable t) {
+                            plugin.getLogger().warning("[StoragePeek] Error updating visualizer session: " + t.getMessage());
+                            session.cleanup();
+                            activeSessions.remove(bLoc, session);
+                        }
+                    });
+                    continue;
+                }
+
                 session.getViewers().removeIf(uuid -> {
                     org.bukkit.entity.Player player = org.bukkit.Bukkit.getPlayer(uuid);
                     if (player == null || !player.isOnline()) {
                         return true;
                     }
                     Location pLoc = player.getLocation();
-                    Location bLoc = entry.getKey();
-                    if (!pLoc.getWorld().equals(bLoc.getWorld()) || pLoc.distanceSquared(bLoc) > 100) {
+                    if (pLoc.getWorld() == null || !pLoc.getWorld().equals(bLoc.getWorld()) || pLoc.distanceSquared(bLoc) > 100) {
                         session.removeViewer(player);
                         return true;
                     }
@@ -97,6 +133,32 @@ public class VisualizerManager {
         if (session != null) {
             session.cleanup();
         }
+    }
+
+    public void cleanupWorld(org.bukkit.World world) {
+        if (world == null) return;
+        activeSessions.entrySet().removeIf(entry -> {
+            if (world.equals(entry.getKey().getWorld())) {
+                entry.getValue().cleanup();
+                return true;
+            }
+            return false;
+        });
+    }
+
+    public void cleanupChunk(org.bukkit.Chunk chunk) {
+        if (chunk == null) return;
+        org.bukkit.World world = chunk.getWorld();
+        int cx = chunk.getX();
+        int cz = chunk.getZ();
+        activeSessions.entrySet().removeIf(entry -> {
+            Location loc = entry.getKey();
+            if (world.equals(loc.getWorld()) && (loc.getBlockX() >> 4) == cx && (loc.getBlockZ() >> 4) == cz) {
+                entry.getValue().cleanup();
+                return true;
+            }
+            return false;
+        });
     }
 
     public void shutdown() {

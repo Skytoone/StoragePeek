@@ -34,10 +34,10 @@ public class StoragePeekConfigManager {
     private Material richBackground;
     private boolean richParticles;
     private int richThreshold;
-    private final Set<Material> preciousMaterials = new HashSet<>();
+    private final Set<Material> preciousMaterials = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private boolean focusModeEnabled;
     private String shulkerBgType;
-    private final Map<String, Material> customBackgrounds = new HashMap<>();
+    private final Map<String, Material> customBackgrounds = new java.util.concurrent.ConcurrentHashMap<>();
     private boolean animationsEnabled;
     private boolean containerAnimations;
     private boolean hoverNameplateEnabled;
@@ -65,13 +65,13 @@ public class StoragePeekConfigManager {
     private Material durabilityColorLow;
 
     // Disabled worlds and Quick Actions click config
-    private final Set<String> disabledWorlds = new HashSet<>();
-    private final Set<World> disabledWorldsCache = new HashSet<>();
+    private final Set<String> disabledWorlds = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final Set<World> disabledWorldsCache = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private String leftClickAction;
     private String rightClickAction;
 
     private boolean protectionHooksEnabled;
-    private final Map<String, Boolean> protectionHookFlags = new HashMap<>();
+    private final Map<String, Boolean> protectionHookFlags = new java.util.concurrent.ConcurrentHashMap<>();
 
     public StoragePeekConfigManager(StoragePeek plugin) {
         this.plugin = plugin;

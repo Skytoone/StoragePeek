@@ -65,6 +65,11 @@ public class StoragePeekCommand implements CommandExecutor, TabCompleter {
                     sender.sendMessage(messageManager.getMessage("only-players"));
                     return true;
                 }
+                String perm = subCommand.getPermission();
+                if (perm != null && !perm.isEmpty() && !sender.hasPermission(perm) && !sender.hasPermission("storagepeek.admin")) {
+                    sender.sendMessage(messageManager.getMessage("no-permission"));
+                    return true;
+                }
                 return subCommand.execute(sender, args);
             }
         }

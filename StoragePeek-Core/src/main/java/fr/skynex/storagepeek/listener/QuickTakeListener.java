@@ -140,6 +140,7 @@ public class QuickTakeListener implements Listener {
     }
 
     private void handleQuickDeposit(Player player, Inventory inv, int slot) {
+        if (!inv.getViewers().isEmpty()) return;
         ItemStack hand = player.getInventory().getItemInMainHand();
         if (hand == null || hand.getType() == Material.AIR)
             return;
@@ -150,14 +151,15 @@ public class QuickTakeListener implements Listener {
         }
 
         // Prevent placing Shulker Boxes inside Shulker Boxes, or Bundles inside Bundles
+        ItemStack heldContainer = (session != null && session.getHandSlot() != null)
+                ? player.getInventory().getItem(session.getHandSlot()) : null;
         boolean targetIsShulker = inv.getType() == org.bukkit.event.inventory.InventoryType.SHULKER_BOX
                 || (session != null && session.getBlock() != null && org.bukkit.Tag.SHULKER_BOXES.isTagged(session.getBlock().getType()))
-                || (session != null && session.getHandSlot() != null && org.bukkit.Tag.SHULKER_BOXES.isTagged(player.getInventory().getItem(session.getHandSlot()).getType()));
+                || (heldContainer != null && org.bukkit.Tag.SHULKER_BOXES.isTagged(heldContainer.getType()));
         if (org.bukkit.Tag.SHULKER_BOXES.isTagged(hand.getType()) && targetIsShulker) {
             return;
         }
-        if (hand.getType() == Material.BUNDLE && session != null && session.getHandSlot() != null
-                && player.getInventory().getItem(session.getHandSlot()).getType() == Material.BUNDLE) {
+        if (hand.getType() == Material.BUNDLE && heldContainer != null && heldContainer.getType() == Material.BUNDLE) {
             return;
         }
 
@@ -228,6 +230,7 @@ public class QuickTakeListener implements Listener {
     }
 
     private void handleQuickTake(Player player, Inventory inv, int slot) {
+        if (!inv.getViewers().isEmpty()) return;
         ItemStack item = inv.getItem(slot);
         if (item == null || item.getType() == Material.AIR)
             return;
@@ -416,6 +419,10 @@ public class QuickTakeListener implements Listener {
             }
         });
 
+        // Avoid desyncing another player actively viewing the physical container GUI
+        if (!inv.getViewers().isEmpty()) {
+            return;
+        }
         // Clear and fill
         inv.clear();
         for (int i = 0; i < merged.size(); i++) {
@@ -461,6 +468,11 @@ public class QuickTakeListener implements Listener {
             if (pItem.getType() == Material.BUNDLE && session.getHandSlot() != null) continue;
 
             if (existingTypes.contains(pItem.getType())) {
+                StoragePeekQuickDepositEvent depositEvent =
+                    new StoragePeekQuickDepositEvent(player, session.getBlock(), session.getEntity(), pItem, -1);
+                org.bukkit.Bukkit.getPluginManager().callEvent(depositEvent);
+                if (depositEvent.isCancelled()) continue;
+
                 int originalAmount = pItem.getAmount();
                 
                 // First try to merge with existing similar item stacks in container
@@ -472,6 +484,7 @@ public class QuickTakeListener implements Listener {
                         continue;
                     } else {
                         pItem.setAmount(remaining);
+                        playerInv.setItem(i, pItem);
                     }
                 }
 
@@ -556,7 +569,13 @@ public class QuickTakeListener implements Listener {
         else if (name.contains("CHESTPLATE") || name.equals("ELYTRA")) { currentEquip = pInv.getChestplate(); equipSlot = 1; }
         else if (name.contains("LEGGINGS")) { currentEquip = pInv.getLeggings(); equipSlot = 2; }
         else if (name.contains("BOOTS")) { currentEquip = pInv.getBoots(); equipSlot = 3; }
-        else if (name.equals("SHIELD")) { currentEquip = pInv.getItemInOffHand(); equipSlot = 4; }
+        else if (name.equals("SHIELD")) {
+            if (session != null && session.getHandSlot() == org.bukkit.inventory.EquipmentSlot.OFF_HAND) {
+                return false; // Off-hand holds the peeked Shulker/Bundle itself
+            }
+            currentEquip = pInv.getItemInOffHand();
+            equipSlot = 4;
+        }
 
         if (equipSlot != -1) {
             inv.setItem(slot, currentEquip);

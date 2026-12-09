@@ -28,39 +28,57 @@ public class LootChestGlowTask extends BukkitRunnable {
         Set<Location> glowingChests = new HashSet<>();
 
         for (Player player : Bukkit.getOnlinePlayers()) {
-            if (!player.isOnline() || player.getWorld() == null) continue;
+            if (!player.isOnline()) continue;
+            if (fr.skynex.storagepeek.util.FoliaScheduler.isFolia()) {
+                fr.skynex.storagepeek.util.FoliaScheduler.runTask(plugin, player, () -> scanAroundPlayer(player, null));
+            } else {
+                scanAroundPlayer(player, glowingChests);
+            }
+        }
 
-            Location pLoc = player.getLocation();
-            int radius = 6;
-            double radiusSq = 36.0;
+        if (!fr.skynex.storagepeek.util.FoliaScheduler.isFolia()) {
+            for (Location loc : glowingChests) {
+                spawnGlowParticles(loc);
+            }
+        }
+    }
 
-            int minChunkX = (pLoc.getBlockX() - radius) >> 4;
-            int maxChunkX = (pLoc.getBlockX() + radius) >> 4;
-            int minChunkZ = (pLoc.getBlockZ() - radius) >> 4;
-            int maxChunkZ = (pLoc.getBlockZ() + radius) >> 4;
+    private void scanAroundPlayer(Player player, Set<Location> collected) {
+        if (!player.isOnline() || player.getWorld() == null) return;
 
-            org.bukkit.World world = player.getWorld();
-            for (int cx = minChunkX; cx <= maxChunkX; cx++) {
-                for (int cz = minChunkZ; cz <= maxChunkZ; cz++) {
-                    if (!world.isChunkLoaded(cx, cz)) continue;
-                    org.bukkit.Chunk chunk = world.getChunkAt(cx, cz);
-                    for (org.bukkit.block.BlockState state : chunk.getTileEntities()) {
-                        if (state instanceof Lootable lootable && lootable.getLootTable() != null) {
-                            Location bLoc = state.getLocation();
-                            if (bLoc.distanceSquared(pLoc) <= radiusSq) {
-                                glowingChests.add(bLoc);
+        Location pLoc = player.getLocation();
+        int radius = 6;
+        double radiusSq = 36.0;
+
+        int minChunkX = (pLoc.getBlockX() - radius) >> 4;
+        int maxChunkX = (pLoc.getBlockX() + radius) >> 4;
+        int minChunkZ = (pLoc.getBlockZ() - radius) >> 4;
+        int maxChunkZ = (pLoc.getBlockZ() + radius) >> 4;
+
+        org.bukkit.World world = player.getWorld();
+        for (int cx = minChunkX; cx <= maxChunkX; cx++) {
+            for (int cz = minChunkZ; cz <= maxChunkZ; cz++) {
+                if (!world.isChunkLoaded(cx, cz)) continue;
+                org.bukkit.Chunk chunk = world.getChunkAt(cx, cz);
+                for (org.bukkit.block.BlockState state : chunk.getTileEntities(false)) {
+                    if (state instanceof Lootable lootable && lootable.getLootTable() != null) {
+                        Location bLoc = state.getLocation();
+                        if (bLoc.distanceSquared(pLoc) <= radiusSq) {
+                            if (collected != null) {
+                                collected.add(bLoc);
+                            } else {
+                                spawnGlowParticles(bLoc);
                             }
                         }
                     }
                 }
             }
         }
+    }
 
-        // Spawn particles around found unopened loot containers
-        for (Location loc : glowingChests) {
-            Location center = loc.clone().add(0.5, 0.6, 0.5);
-            // Spawn 2 golden wax off particles
-            loc.getWorld().spawnParticle(Particle.WAX_OFF, center, 2, 0.35, 0.35, 0.35, 0.05);
-        }
+    private void spawnGlowParticles(Location loc) {
+        if (loc.getWorld() == null) return;
+        Location center = loc.clone().add(0.5, 0.6, 0.5);
+        loc.getWorld().spawnParticle(Particle.WAX_OFF, center, 2, 0.35, 0.35, 0.35, 0.05);
     }
 }

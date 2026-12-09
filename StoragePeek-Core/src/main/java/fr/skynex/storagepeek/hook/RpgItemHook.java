@@ -10,6 +10,8 @@ import org.bukkit.persistence.PersistentDataType;
 
 public class RpgItemHook {
 
+    private static final NamespacedKey MMOITEMS_TIER_KEY = new NamespacedKey("mmoitems", "mmoitems_tier");
+
     private final boolean mmoItems;
     private final boolean mythicMobs;
     private final boolean executableItems;
@@ -30,7 +32,7 @@ public class RpgItemHook {
         PersistentDataContainer pdc = meta.getPersistentDataContainer();
 
         if (mmoItems) {
-            String tier = pdc.get(new NamespacedKey("mmoitems", "mmoitems_tier"), PersistentDataType.STRING);
+            String tier = pdc.get(MMOITEMS_TIER_KEY, PersistentDataType.STRING);
             if (tier != null) {
                 return switch (tier.toUpperCase()) {
                     case "MYTHICAL", "MYTHIC" -> Color.fromRGB(255, 85, 255);
@@ -63,7 +65,7 @@ public class RpgItemHook {
         if (!isActive() || item == null || !item.hasItemMeta()) return currentLabel;
         PersistentDataContainer pdc = item.getItemMeta().getPersistentDataContainer();
         if (mmoItems) {
-            String tier = pdc.get(new NamespacedKey("mmoitems", "mmoitems_tier"), PersistentDataType.STRING);
+            String tier = pdc.get(MMOITEMS_TIER_KEY, PersistentDataType.STRING);
             if (tier != null) {
                 return currentLabel + " §7[§d" + tier + "§7]";
             }

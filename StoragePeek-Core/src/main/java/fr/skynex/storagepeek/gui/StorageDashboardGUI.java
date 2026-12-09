@@ -12,7 +12,10 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
@@ -37,8 +40,15 @@ public class StorageDashboardGUI implements Listener {
         return LegacyComponentSerializer.legacySection().deserialize(legacyText);
     }
 
+    public static class DashboardHolder implements InventoryHolder {
+        @Override
+        public Inventory getInventory() {
+            return null;
+        }
+    }
+
     public void openDashboard(Player player, int radius) {
-        Inventory inv = Bukkit.createInventory(null, 54, text("§8📦 Base Storage Dashboard"));
+        Inventory inv = Bukkit.createInventory(new DashboardHolder(), 54, text("§8📦 Base Storage Dashboard"));
         Map<Integer, Block> slotToBlock = new HashMap<>();
 
         List<Block> containers = findContainersInRadius(player.getLocation(), radius, player);
@@ -134,7 +144,7 @@ public class StorageDashboardGUI implements Listener {
             for (int cz = minChunkZ; cz <= maxChunkZ; cz++) {
                 if (!world.isChunkLoaded(cx, cz)) continue;
                 org.bukkit.Chunk chunk = world.getChunkAt(cx, cz);
-                for (org.bukkit.block.BlockState state : chunk.getTileEntities()) {
+                for (org.bukkit.block.BlockState state : chunk.getTileEntities(false)) {
                     Block block = state.getBlock();
                     if (block.getLocation().distanceSquared(pLoc) <= radiusSq) {
                         if (plugin.getHookManager().isCustomContainer(block) || plugin.getRaycastTask().getAllowedBlocks().contains(block.getType())) {
@@ -149,8 +159,7 @@ public class StorageDashboardGUI implements Listener {
 
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
-        String title = LegacyComponentSerializer.legacySection().serialize(event.getView().title());
-        if (!title.equals("§8📦 Base Storage Dashboard")) return;
+        if (!(event.getInventory().getHolder() instanceof DashboardHolder)) return;
         event.setCancelled(true);
 
         if (!(event.getWhoClicked() instanceof Player player)) return;
@@ -171,9 +180,21 @@ public class StorageDashboardGUI implements Listener {
     }
 
     @EventHandler
+    public void onInventoryDrag(InventoryDragEvent event) {
+        if (event.getInventory().getHolder() instanceof DashboardHolder) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
     public void onInventoryClose(InventoryCloseEvent event) {
-        if (event.getPlayer() instanceof Player player) {
+        if (event.getInventory().getHolder() instanceof DashboardHolder && event.getPlayer() instanceof Player player) {
             playerSlotToBlock.remove(player.getUniqueId());
         }
+    }
+
+    @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        playerSlotToBlock.remove(event.getPlayer().getUniqueId());
     }
 }

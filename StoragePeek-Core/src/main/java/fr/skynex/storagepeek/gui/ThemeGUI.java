@@ -5,6 +5,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
@@ -12,8 +13,15 @@ import java.util.Arrays;
 
 public class ThemeGUI {
 
+    public static class ThemeHolder implements InventoryHolder {
+        @Override
+        public Inventory getInventory() {
+            return null;
+        }
+    }
+
     public static void openThemesMenu(Player player) {
-        Inventory gui = Bukkit.createInventory(null, 9, Component.text("StoragePeek - Themes"));
+        Inventory gui = Bukkit.createInventory(new ThemeHolder(), 9, Component.text("StoragePeek - Themes"));
 
         gui.setItem(0, createGuiItem(Material.GLASS, "§fDefault", "§7Standard translucent stained glass."));
         gui.setItem(1, createGuiItem(Material.ENDER_PEARL, "§dEnder", "§7Obsidian background with portal particles."));

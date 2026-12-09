@@ -31,7 +31,7 @@ public class PlotSquaredHook implements ProtectionHook {
     @Override
     public boolean canAccess(Player player, Location loc) {
         if (adaptLocationMethod == null || getPlotMethod == null || isAddedMethod == null || isOwnerMethod == null) {
-            return true;
+            return false;
         }
         try {
             Object psLoc = adaptLocationMethod.invoke(null, loc);

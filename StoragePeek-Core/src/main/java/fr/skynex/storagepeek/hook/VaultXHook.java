@@ -11,6 +11,8 @@ public class VaultXHook {
 
     private boolean active = false;
     private Object economyProvider = null;
+    private Method getBalOfflineMethod = null;
+    private Method getBalStringMethod = null;
 
     public VaultXHook() {
         init();
@@ -23,6 +25,12 @@ public class VaultXHook {
                 RegisteredServiceProvider<?> rsp = Bukkit.getServicesManager().getRegistration(econClass);
                 if (rsp != null) {
                     economyProvider = rsp.getProvider();
+                    try {
+                        getBalOfflineMethod = economyProvider.getClass().getMethod("getBalance", org.bukkit.OfflinePlayer.class);
+                    } catch (NoSuchMethodException ignored) {}
+                    try {
+                        getBalStringMethod = economyProvider.getClass().getMethod("getBalance", String.class);
+                    } catch (NoSuchMethodException ignored) {}
                     active = true;
                     Bukkit.getLogger().info("[StoragePeek] Successfully hooked into VaultX Economy API!");
                 }
@@ -39,18 +47,16 @@ public class VaultXHook {
     public double getPlayerBalance(Player player) {
         if (!active || economyProvider == null || player == null) return 0.0;
         try {
-            Method getBalMethod = economyProvider.getClass().getMethod("getBalance", org.bukkit.OfflinePlayer.class);
-            Object res = getBalMethod.invoke(economyProvider, player);
-            return res instanceof Number n ? n.doubleValue() : 0.0;
-        } catch (Throwable t) {
-            try {
-                Method getBalMethod = economyProvider.getClass().getMethod("getBalance", String.class);
-                Object res = getBalMethod.invoke(economyProvider, player.getName());
+            if (getBalOfflineMethod != null) {
+                Object res = getBalOfflineMethod.invoke(economyProvider, player);
                 return res instanceof Number n ? n.doubleValue() : 0.0;
-            } catch (Throwable ignored) {
-                return 0.0;
             }
-        }
+            if (getBalStringMethod != null) {
+                Object res = getBalStringMethod.invoke(economyProvider, player.getName());
+                return res instanceof Number n ? n.doubleValue() : 0.0;
+            }
+        } catch (Throwable ignored) {}
+        return 0.0;
     }
 
     public boolean hasVaultPermission(Player player, int vaultNumber) {

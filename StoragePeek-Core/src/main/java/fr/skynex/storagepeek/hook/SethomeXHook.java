@@ -11,6 +11,8 @@ public class SethomeXHook {
 
     private boolean active = false;
     private Object sethomeApi = null;
+    private Method getHomesMethod = null;
+    private Method getLocMethod = null;
 
     public SethomeXHook() {
         init();
@@ -23,6 +25,7 @@ public class SethomeXHook {
                 Method getMethod = apiProviderClass.getMethod("get");
                 sethomeApi = getMethod.invoke(null);
                 if (sethomeApi != null) {
+                    getHomesMethod = sethomeApi.getClass().getMethod("getPlayerHomes", Player.class);
                     active = true;
                     Bukkit.getLogger().info("[StoragePeek] Successfully hooked into SethomeX API!");
                 }
@@ -48,14 +51,16 @@ public class SethomeXHook {
     public String getNearbyHomeName(Player player, Location containerLoc) {
         if (!active || player == null || containerLoc == null) return null;
         try {
-            if (sethomeApi != null) {
-                Method getHomesMethod = sethomeApi.getClass().getMethod("getPlayerHomes", Player.class);
+            if (sethomeApi != null && getHomesMethod != null) {
                 Object homesMap = getHomesMethod.invoke(sethomeApi, player);
                 if (homesMap instanceof Map<?, ?> map) {
                     for (Map.Entry<?, ?> entry : map.entrySet()) {
                         String homeName = String.valueOf(entry.getKey());
                         Object homeObj = entry.getValue();
-                        Method getLocMethod = homeObj.getClass().getMethod("getLocation");
+                        if (getLocMethod == null && homeObj != null) {
+                            getLocMethod = homeObj.getClass().getMethod("getLocation");
+                        }
+                        if (getLocMethod == null || homeObj == null) continue;
                         Object locObj = getLocMethod.invoke(homeObj);
                         if (locObj instanceof Location homeLoc) {
                             if (homeLoc.getWorld() != null && homeLoc.getWorld().equals(containerLoc.getWorld())) {

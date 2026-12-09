@@ -55,8 +55,17 @@ public class CreateThemeSubCommand implements SubCommand {
         plugin.getConfig().set("themes.custom." + themeName + ".background-material", bgMat.name());
         plugin.getConfig().set("themes.custom." + themeName + ".particle-type", "END_ROD");
         plugin.getConfig().set("themes.custom." + themeName + ".glow-color", "255,215,0");
-        plugin.saveConfig();
         plugin.loadConfigurationCache();
+        String configSnapshot = plugin.getConfig().saveToString();
+        java.io.File configFile = new java.io.File(plugin.getDataFolder(), "config.yml");
+        fr.skynex.storagepeek.util.FoliaScheduler.runAsync(plugin, () -> {
+            try {
+                if (!plugin.getDataFolder().exists()) plugin.getDataFolder().mkdirs();
+                java.nio.file.Files.writeString(configFile.toPath(), configSnapshot, java.nio.charset.StandardCharsets.UTF_8);
+            } catch (java.io.IOException e) {
+                plugin.getLogger().warning("[StoragePeek] Failed to save config.yml asynchronously: " + e.getMessage());
+            }
+        });
 
         player.sendMessage("§a[StoragePeek] Created custom 3D theme '§e" + themeName
                 + "§a' using background block §f" + bgMat.name() + "§a!");

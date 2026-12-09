@@ -57,6 +57,30 @@ public class FoliaScheduler {
         }
     }
 
+    public static void runRegionTask(Plugin plugin, org.bukkit.Location location, Runnable task) {
+        if (IS_FOLIA && location != null) {
+            Bukkit.getRegionScheduler().run(plugin, location, t -> task.run());
+        } else {
+            Bukkit.getScheduler().runTask(plugin, task);
+        }
+    }
+
+    public static void runRegionLater(Plugin plugin, org.bukkit.Location location, Runnable task, long delayTicks) {
+        if (IS_FOLIA && location != null) {
+            Bukkit.getRegionScheduler().runDelayed(plugin, location, t -> task.run(), Math.max(1, delayTicks));
+        } else {
+            Bukkit.getScheduler().runTaskLater(plugin, task, delayTicks);
+        }
+    }
+
+    public static void runAsync(Plugin plugin, Runnable task) {
+        if (IS_FOLIA) {
+            Bukkit.getAsyncScheduler().runNow(plugin, t -> task.run());
+        } else {
+            Bukkit.getScheduler().runTaskAsynchronously(plugin, task);
+        }
+    }
+
     public interface RepeatingTask {
         void cancel();
     }
@@ -69,11 +93,11 @@ public class FoliaScheduler {
             if (entity != null) {
                 io.papermc.paper.threadedregions.scheduler.ScheduledTask scheduledTask = entity.getScheduler()
                         .runAtFixedRate(plugin, t -> task.run(), null, initialDelay, period);
-                return () -> scheduledTask.cancel();
+                return scheduledTask != null ? scheduledTask::cancel : () -> {};
             } else {
                 io.papermc.paper.threadedregions.scheduler.ScheduledTask scheduledTask = Bukkit
                         .getGlobalRegionScheduler().runAtFixedRate(plugin, t -> task.run(), initialDelay, period);
-                return () -> scheduledTask.cancel();
+                return scheduledTask != null ? scheduledTask::cancel : () -> {};
             }
         } else {
             BukkitTask bukkitTask = Bukkit.getScheduler().runTaskTimer(plugin, task, delayTicks, periodTicks);

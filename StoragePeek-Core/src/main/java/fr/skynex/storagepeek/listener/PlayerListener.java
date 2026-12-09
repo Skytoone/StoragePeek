@@ -79,12 +79,7 @@ public class PlayerListener implements Listener {
         if (!(event.getWhoClicked() instanceof Player player)) {
             return;
         }
-        net.kyori.adventure.text.Component title = event.getView().title();
-        net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer serializer = 
-            net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText();
-        String plainTitle = serializer.serialize(title);
-        
-        if (plainTitle.equals("StoragePeek - Themes")) {
+        if (event.getInventory().getHolder() instanceof fr.skynex.storagepeek.gui.ThemeGUI.ThemeHolder) {
             event.setCancelled(true);
             int slot = event.getRawSlot();
             if (slot < 0 || slot >= THEME_LIST.size()) {
@@ -105,6 +100,13 @@ public class PlayerListener implements Listener {
             player.sendMessage(plugin.getMessageManager().getMessage("theme-updated").replace("{theme}", selectedTheme));
             player.closeInventory();
             plugin.playConfigSound(player, "sort", org.bukkit.Sound.BLOCK_NOTE_BLOCK_PLING, 0.5f, 1.2f);
+        }
+    }
+
+    @EventHandler
+    public void onInventoryDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
+        if (event.getInventory().getHolder() instanceof fr.skynex.storagepeek.gui.ThemeGUI.ThemeHolder) {
+            event.setCancelled(true);
         }
     }
 
@@ -214,6 +216,16 @@ public class PlayerListener implements Listener {
     @EventHandler
     public void onWorldUnload(org.bukkit.event.world.WorldUnloadEvent event) {
         plugin.removeDisabledWorldFromCache(event.getWorld());
+        if (fr.skynex.storagepeek.api.StoragePeekProvider.get() instanceof fr.skynex.storagepeek.api.impl.StoragePeekAPIImpl apiImpl) {
+            apiImpl.cleanupWorld(event.getWorld());
+        }
+    }
+
+    @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBlockBreak(org.bukkit.event.block.BlockBreakEvent event) {
+        if (fr.skynex.storagepeek.api.StoragePeekProvider.get() instanceof fr.skynex.storagepeek.api.impl.StoragePeekAPIImpl apiImpl) {
+            apiImpl.clearContainerData(event.getBlock());
+        }
     }
 
     @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
